@@ -1,0 +1,131 @@
+/* The guide: one panel with the steps as stairs on top, one drawn PC, and what to click next to it. Selectors start with .manual, because landing.css can still be loaded when someone comes from there. */
+.manual h1,.manual h2,.manual h3{font-family:var(--head);font-stretch:112%}
+.manual nav [aria-current=page]{color:var(--text)}
+.opening{display:grid;grid-template-columns:minmax(0,1fr) 380px;align-items:end;gap:24px 48px;padding-top:36px}
+.manual h1{max-width:none;color:var(--text);font-size:52px;font-weight:700;line-height:56px;letter-spacing:-.03em}
+.opening p{max-width:60ch;margin-top:12px;font-size:17px;line-height:28px;text-wrap:pretty}.opening .which{margin-top:36px}
+
+.player{--gap:40px;display:grid;grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:auto minmax(0,1fr) auto;column-gap:var(--gap);margin-top:32px;padding:24px;border-radius:24px;background:url(../film/art/room.webp) 0 0/100% 100%;box-shadow:inset 0 0 0 1px rgb(255 255 255/.06)}
+/* The steps are the stairs of the logo. Each one fills as far as it is done. */
+.landing nav.rise{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--of),minmax(0,1fr));gap:0;padding:calc((var(--of) - 1)*6px) 0 20px}
+.manual .rise button{position:relative;display:block;height:auto;padding:12px 8px 8px 0;border:0;border-radius:0;background:none;color:var(--mute);font-size:14px;font-weight:500;line-height:20px;text-align:left;transform:translateY(calc((var(--n) - 1)*-6px))}
+.manual .rise button:active{transform:translateY(calc((var(--n) - 1)*-6px))}
+.rise i{position:absolute;inset:0 0 auto;height:2px;overflow:hidden;background:rgb(255 255 255/.16)}.rise i::after{content:'';position:absolute;inset:0;background:var(--accent);transform:translateX(calc((var(--done) - 1)*101%))}
+.rise button+button::before{content:'';position:absolute;top:0;left:0;width:2px;height:8px;background:#34363D}.rise button+button[data-on]::before{background:var(--accent)}
+.rise span{display:flex;gap:8px;white-space:nowrap}.rise b{font-weight:500;font-variant-numeric:tabular-nums}.rise em{overflow:hidden;font-style:normal;text-overflow:ellipsis}
+.manual .rise [data-on]{color:var(--dim)}.manual .rise [aria-current]{color:var(--text)}.rise [aria-current] b{color:var(--accent)}
+
+.view{grid-row:2/4;position:relative;min-height:456px;border-radius:16px;overflow:hidden;background:radial-gradient(80% 90% at 50% 40%,#10204A,#0B1020 70%,#0A0C14)}
+.manual .again{position:absolute;right:12px;bottom:12px;width:40px;height:40px;padding:0;border-radius:12px;background:#1A1D26;color:var(--text);opacity:0;visibility:hidden}.manual .again[data-shown]{opacity:1;visibility:visible}
+.again svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* All steps lie on top of each other, so the panel keeps its size and the buttons their place. */
+.read,.step{display:grid}.step{grid-area:1/1;align-content:start;visibility:hidden}.step[data-now]{visibility:visible}
+.step>h2,.step>ol>li{opacity:0;transform:translateY(12px)}.step[data-now]>h2,.step[data-now]>ol>li{opacity:1;transform:none}
+.manual .step h2{display:flex;align-items:baseline;justify-content:space-between;gap:16px;max-width:none;padding-top:4px;font-size:26px;font-weight:650;line-height:32px;letter-spacing:-.02em}.step small{display:none;flex:none;color:var(--mute);font:400 14px/20px var(--ui);letter-spacing:0}
+.step>ol{margin-top:20px}.step>ol>li{position:relative;padding:10px 0 14px 20px}
+.step>ol>li>i{position:absolute;inset:0 auto 0 0;width:2px;overflow:hidden;background:rgb(255 255 255/.12)}.step>ol>li>i::after{content:'';position:absolute;inset:0;background:var(--accent)}
+.step [data-at=past]>i::after{transform:translateY(101%)}.step [data-at=next]>i::after{transform:translateY(-101%)}
+.step [data-one]{margin-top:14px}.step [data-one]>li{padding:0}.step [data-one]>li>i{display:none}
+.step h3 button{height:auto;padding:0;border:0;background:none;color:var(--dim);font:600 17px/24px var(--ui);letter-spacing:-.01em;text-align:left}.step h3 button::after{content:'';position:absolute;inset:0 0 0 2px}.step h3 button:active:enabled{transform:none}
+.step p{margin-top:4px;color:var(--mute);font-size:15px;line-height:24px}.step p b{font-weight:500}.step [data-at=now] :is(h3 button,p b){color:var(--text)}.step [data-at=now] p{color:var(--dim)}
+.step [data-one] p{margin-top:0;font-size:16px;line-height:26px}.step .button{margin-top:20px}
+.step ul li{padding:12px 0;border-top:1px solid var(--line);color:var(--dim);font-size:16px;line-height:24px}.step ul li:first-child{padding-top:0;border:0}
+.turn{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:24px}.manual .turn button{height:44px}.turn [aria-disabled]{opacity:.4;pointer-events:none}
+@media(hover:hover) and (pointer:fine){.manual .rise button:hover{background:none;color:var(--text)}.manual .step h3 button:hover{background:none;color:var(--text)}.manual .again:hover{background:#262A36}}
+@media(scripting:none){.step{grid-area:auto;margin-bottom:40px;visibility:visible}.step>h2,.step>ol>li{opacity:1;transform:none}.turn,.rise,.view{display:none!important}}
+
+/* The desk. Everything on it has a fixed size in pixels, and the camera makes it fit.
+ * No blurred shadows, no see-through groups and no round corners on pictures or on what cuts them off: on a phone each of them held the picture for up to 0.4 s when it first came into view. */
+.desk{position:absolute;inset:0;perspective:2200px;font:400 14px/20px var(--ui);user-select:none}
+.land{position:absolute;top:50%;left:50%;width:0;height:0;transform-origin:0 0;transform-style:preserve-3d;opacity:0}.land[data-set]{opacity:1}
+.pane{position:absolute;display:flex;flex-direction:column;clip-path:inset(-1px);border-radius:14px;color:var(--text);box-shadow:0 0 0 1px rgb(191 219 254/.2)}
+.pane::after{content:'';position:absolute;inset:0;border-radius:14px;background:var(--bg);opacity:0;pointer-events:none}.pane[data-rest]::after{opacity:.6}
+/* At the start the windows lie over each other. They move side by side when the steps begin. */
+[data-tilt] .web{transform:translate(0,-48px)}[data-tilt] .rig{transform:translate3d(-236px,96px,70px)}
+.web{left:0;top:0;width:580px;height:640px;background:#0C0D11}.rig{left:616px;top:56px;width:724px;height:584px;background:#15171D}
+.desk :is(h4,p,i,b,em,u){margin:0;font-style:normal;text-decoration:none}.desk b{font-weight:500}.desk p{color:var(--dim);font-size:14px;line-height:20px;max-width:none}
+.strip{display:flex;align-items:center;justify-content:space-between;flex:none;height:38px;padding:0 16px;border-radius:14px 14px 0 0;background:#1C1F27;color:var(--dim);font-size:13px}.web .strip{padding-left:8px;align-items:end}.tab{padding:7px 40px 7px 14px;border-radius:9px 9px 0 0;background:#0C0D11;color:var(--text)}
+.corner{width:76px;height:12px;fill:none;stroke:var(--mute);stroke-width:1}.web .corner{align-self:center}
+.head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;flex:none;height:56px;padding:0 24px}.head .rungs{justify-self:end}
+.pill{display:grid;grid-template-columns:repeat(3,80px);padding:3px;border-radius:10px;background:rgb(255 255 255/.05);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07);color:var(--dim);font-weight:500;font-size:13px;text-align:center}.pill i{padding:4px 0;border-radius:7px}.pill [data-now]{background:rgb(96 165 250/.16);box-shadow:inset 0 0 0 1px rgb(147 197 253/.32);color:var(--text)}.duo{grid-template-columns:104px 144px}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:34px}.desk .brand{margin-right:8px;font-size:15px;gap:8px}.desk .brand svg{width:22px;height:22px}
+.sheetless{padding:14px 24px}.desk h4{font:650 23px/28px var(--head);font-stretch:112%;letter-spacing:-.02em}
+.screen{position:relative;height:160px;margin-top:14px;border-radius:12px;background:radial-gradient(120% 140% at 85% 0,#14213F,#0E1017 55%,#0C0D10)}.screen .on{--unit:11.5px;left:20px;top:50%;translate:0 -50%}.screen .play+.on{left:14px;top:auto;bottom:14px;translate:none}.play::after{content:'';position:absolute;inset:0;background:#0A0C12;opacity:0}.screen .play::after{opacity:.5}.desk .track{overflow:visible;clip-path:inset(0)}
+.on{position:absolute}.on .board{--unit:inherit}
+.tallies{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px}.tallies>span{display:grid;gap:2px;padding:0 16px;border-left:1px solid var(--line)}.tallies>span:first-child{padding-left:0;border:0}.tallies>span:last-child{padding-right:0}.tallies>span>span{border-radius:14px;display:flex;align-items:center;justify-content:space-between}.tallies b{font:600 26px/32px var(--head)}.tallies u{display:grid;place-items:center;width:28px;height:28px;border-radius:14px;background:rgb(255 255 255/.09)}.tallies>span:first-child>i{color:var(--good)}.tallies>span:nth-child(2)>i{color:var(--bad)}
+.knobline{display:grid;grid-template-columns:auto 1.3fr 48px auto 1.2fr;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.tallies i,.knobline i,.probe i,.form i{color:var(--dim);font-size:13px}
+.field{display:flex;align-items:center;gap:8px;min-width:0;height:36px;padding:0 12px;border-radius:8px;background:var(--sunk);box-shadow:inset 0 0 0 1px rgb(237 237 237/.2);color:var(--text);white-space:nowrap}.field .emblem{--w:20px}
+.press{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:8px;background:rgb(255 255 255/.09);font-weight:500;white-space:nowrap}.press.blue{background:var(--blue)}
+.web .list{margin-top:14px}.desk .sum{display:flex;justify-content:flex-start;align-items:center;gap:10px;margin:0 0 6px;font-size:15px}.sum i{color:var(--mute);font-variant-numeric:tabular-nums}
+.line{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:14px;height:48px;border-top:1px solid var(--line)}.line>span{display:grid}.line b{line-height:20px}.line i{color:var(--dim);font-size:13px;line-height:18px}
+.desk .flip{display:block;width:36px;height:20px;border-radius:10px;background:rgb(255 255 255/.16)}.flip::before{content:'';display:block;width:14px;height:14px;margin:3px;border-radius:7px;background:#fff}.flip[data-on]{background:var(--blue)}.flip[data-on]::before{transform:translateX(16px)}
+.probe{display:grid;justify-items:start;gap:8px;padding:6px 0 0 34px}.copyline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%}
+.install{margin-top:14px}.install .top>b{font-size:15px}
+.pull{display:grid;grid-template-columns:292px 1fr;align-items:center;gap:24px;margin-top:16px}.tile{position:relative;height:196px;border-radius:14px;background:radial-gradient(120% 140% at 85% 0,#14213F,#0E1017 55%,#0C0D10)}.tile .on{--unit:10.5px;top:36px;left:28px}.tile .lift{position:absolute;inset:auto 10px 10px;justify-content:center}.first{display:grid;gap:16px}.desk .first p{display:grid;grid-template-columns:28px 1fr}.first b{color:var(--accent);font:650 18px/20px var(--head)}
+.desk .wait{display:flex;align-items:center;gap:12px;height:52px;margin-top:18px;border-block:1px solid var(--line)}.lift{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px 0 12px;border-radius:9px;background:var(--blue);color:#fff;font-weight:500;white-space:nowrap}.grip{width:16px;height:16px;fill:rgb(255 255 255/.7)}.install .copyline{margin-top:18px}
+
+.play{position:absolute;inset:0;display:block;container-type:size;overflow:hidden;background:url(../film/art/play.webp) 0 0/100% 100%}.play>*{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center}
+.desk .play b{top:12cqh;font:800 22cqh/1 var(--head);font-stretch:125%;color:#fff}.play>span{top:42cqh;gap:2cqw;font:650 9cqh/1 var(--head);font-stretch:112%}.play .emblem{--w:18cqh}.play>i{top:72cqh;gap:2cqh}.star{width:8.5cqh;height:8.5cqh;fill:rgb(255 255 255/.16)}.star[data-lit]{fill:var(--gold)}
+.menus{display:flex;flex:none;gap:2px;padding:4px 8px;color:var(--dim);font-size:13px}.menus i{padding:3px 9px;border-radius:5px}
+.rig .list{position:absolute;z-index:2;display:grid;padding:5px;border-radius:9px;background:#23262F;box-shadow:0 0 0 1px rgb(255 255 255/.12)}.list>i{padding:7px 12px;border-radius:6px;white-space:nowrap}.rig .drop{top:70px;left:246px;opacity:0}.rig .drop[data-shown]{opacity:1}
+.room{position:relative;display:grid;place-items:center;flex:1;background:#08090C}.canvas{position:relative;width:588px;height:331px;background:#000}.canvas .on{--unit:11px;left:14px;bottom:14px}[data-app=tiktok] .room{margin-left:176px}[data-app=tiktok] .canvas{width:520px;height:292px}
+/* A dialog is what matters while it is open. */
+.room::after{content:'';position:absolute;inset:0;background:#0A0C12;opacity:0}[data-open]>.room::after{opacity:.65}
+.zone{position:absolute;left:14px;bottom:14px;width:248px;height:112px;border-radius:10px;opacity:0}.zone[data-hit]{opacity:1;background:rgb(37 99 235/.2)}
+.docks{display:grid;grid-template-columns:130px 190px 1fr 160px;flex:none;height:148px;gap:1px;border-radius:0 0 14px 14px;background:#08090C}.docks>div:first-child{border-bottom-left-radius:14px}.docks>div:last-child{border-bottom-right-radius:14px}.docks>div{position:relative;display:flex;flex-direction:column;padding:8px;background:#1A1D24}.docks b{display:flex;justify-content:space-between;padding:0 6px 6px;color:var(--mute);font-size:12px;line-height:18px;font-weight:400}.docks i{padding:4px 8px;border-radius:5px;font-size:13px}.docks [data-now]{background:rgb(96 165 250/.2)}
+.plus{display:grid;place-items:center;width:24px;height:22px;margin-top:auto;border-radius:5px;background:rgb(255 255 255/.09);color:var(--text);font-size:15px;line-height:1}.docks b .plus:empty{display:none}.meter{height:6px;margin:8px 6px;border-radius:3px;background:linear-gradient(90deg,var(--good) 62%,rgb(255 255 255/.12) 0)}.go{gap:8px}.go .press{height:30px;font-size:13px}
+[data-app=tiktok] .docks{position:absolute;inset:38px auto 0 0;grid-template:1fr auto/176px;height:auto}[data-app=tiktok] .plus{margin:0}[data-app=tiktok] .docks b{align-items:center;font-size:13px}.rig .pop{top:38px;left:120px;width:150px;gap:2px}.rig .pop>i{padding:7px 12px;font-size:14px}.mini{display:block;height:8px;margin:9px 12px;border-radius:4px;background:rgb(255 255 255/.14)}
+.sheet{position:absolute;z-index:3;inset:0;display:grid;gap:14px;width:400px;height:fit-content;margin:auto!important;padding:18px 20px;border-radius:12px;background:#20232C;box-shadow:0 0 0 1px rgb(255 255 255/.14)}.sheet>b{font-size:15px}.ends{display:flex;justify-content:flex-end;gap:8px}.sheet>.press{justify-self:start}
+.desk .form{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 16px;font-size:14px;font-weight:400}.desk .three{grid-template-columns:auto 1fr auto}.form>.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-radius:8px}
+.desk .opt{display:flex;align-items:center;gap:10px;justify-self:start;padding:3px 8px 3px 4px;border-radius:6px;color:var(--text)}.check{width:16px;height:16px;fill:none;stroke:var(--field);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.check[data-on]{stroke:#fff}.check[data-on] rect{fill:var(--blue);stroke:var(--blue)}
+.bubble{position:absolute;z-index:3;top:46px;left:16px;display:grid;gap:14px;width:360px;padding:16px 18px;border-radius:12px;background:#20232C;box-shadow:0 0 0 1px rgb(255 255 255/.14)}
+.web .sheet{width:500px}.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);color:var(--dim)}.tabs i{padding-bottom:8px}.tabs [data-now]{color:var(--text);box-shadow:inset 0 -2px var(--accent)}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.thumbs>span{display:grid;gap:8px;padding:8px;border-radius:10px;color:var(--dim);font-size:13px}.thumbs>[data-now]{background:rgb(96 165 250/.14);color:var(--text)}.small{position:relative;display:block;height:118px;background:#15171D}.small>.mini{margin:18px 60% 0 14px}
+.whole{position:relative;height:280px;border-radius:8px;background:#101217}.whole .ghosts{position:absolute;inset:0;border-radius:8px;background:linear-gradient(#1C1F27 28px,transparent 0),linear-gradient(90deg,#15171D 74px,transparent 0)}.whole .game{position:absolute;left:98px;top:52px;width:338px;height:190px}
+.game em{position:absolute;inset:-3px;border:2px solid var(--accent);border-radius:3px;background:rgb(37 99 235/.12);transform:scale(.06);transform-origin:0 0}.game em[data-on]{transform:none}.game u{position:absolute;width:1px;height:1px}.game u+u{right:-2px;bottom:-2px}
+
+.desk [data-hit]{outline:2px solid var(--accent);outline-offset:2px}.desk .lift[data-hit]{outline-color:#BFDBFE}.canvas[data-hit]{outline-offset:-2px}.desk .knobline [data-hit]{outline-offset:6px}
+.hand{position:absolute;z-index:9;left:0;top:0;width:0;height:0;opacity:0}.hand[data-shown]{opacity:1}.hand>svg{position:absolute;left:-3px;top:-2px;width:28px;height:33px;fill:#fff;stroke:#0A0A0B;stroke-width:1.6;stroke-linejoin:round}
+.hand .lift{position:absolute;left:-34px;top:-20px;opacity:0;transform:scale(var(--by));transform-origin:34px 20px}.hand .lift[data-shown]{opacity:.94}.hand i{position:absolute;width:44px;height:44px;margin:-22px;border-radius:22px;border:2px solid #93C5FD;opacity:0}
+
+@media(prefers-reduced-motion:no-preference){
+  .flip,.flip::before{transition:background-color var(--fast) ease,transform var(--fast) var(--ease-out)}
+  .land[data-set]{transition:transform 900ms cubic-bezier(.32,.72,0,1),opacity 400ms ease}.pane::after{transition:opacity 400ms ease}.land[data-set] .pane{transition:transform 900ms cubic-bezier(.32,.72,0,1)}
+  .hand{transition:transform 720ms cubic-bezier(.32,.72,0,1) 120ms,opacity var(--enter) ease}.desk [data-hit]{transition:outline-color var(--fast) ease 560ms}@starting-style{.desk [data-hit]{outline-color:transparent}}
+  .hand i{animation:tap 520ms var(--ease-out) 760ms}.game em{transition:transform 700ms cubic-bezier(.32,.72,0,1) 120ms}.zone,.rig .drop{transition:opacity var(--enter) ease 240ms}
+  .sheet,.bubble,.pop{animation:appear 260ms var(--ease-out) backwards}.canvas .on{animation:land 420ms var(--ease-out) backwards}
+  
+  /* The words of the last step go at once. Those of the next one follow each other in. */
+  .step{transition:visibility 0s 110ms}.step[data-now]{transition:visibility 0s 80ms}.step>h2,.step>ol>li{transition:opacity 110ms ease,transform 0s 110ms}
+  .step[data-now]>h2,.step[data-now]>ol>li{transition:opacity 240ms ease,transform 420ms var(--ease-out);transition-delay:calc(80ms + var(--i,0)*45ms)}
+  .rise i::after{transition:transform 480ms var(--ease-out)}.rise button+button::before{transition:background-color var(--fast) ease}.manual .rise button{transition:color var(--fast) ease}
+  .step>ol>li>i::after{transition:transform 320ms var(--ease-out)}.step h3 button,.step p,.step p b{transition:color var(--enter) ease}
+  .manual .again{transition:opacity var(--enter) ease,visibility 0s var(--enter),transform var(--press) var(--ease-out),background-color var(--fast) ease}.manual .again[data-shown]{transition-delay:300ms,0s,0s,0s}.room::after{transition:opacity 300ms ease}
+  .manual h1,.opening p,.opening .which,.player{animation:come 600ms var(--ease-out) backwards}.opening p{animation-delay:40ms}.opening .which{animation-delay:80ms}.player{animation-delay:130ms}
+}
+@keyframes tap{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.5)}}@keyframes appear{from{opacity:0;scale:.96}}@keyframes land{from{opacity:0;translate:0 14px}}@keyframes come{from{opacity:0;transform:translateY(14px)}}
+
+/* What comes back every time, and what to do when something is off. */
+.manual>.after{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px 48px;padding-top:96px}.manual>.after h2{max-width:10ch;font-size:36px;font-weight:650;line-height:40px;letter-spacing:-.025em}
+.after :is(ol>li,dl>div){padding:20px 0;border-top:1px solid var(--line)}.after :is(ol>li,dl>div):first-child{padding-top:4px;border:0}
+.manual .after h3,.after dt{color:var(--text);font:500 17px/28px var(--ui);letter-spacing:-.01em}.after p,.after dd{max-width:68ch;margin-top:2px;color:var(--dim);font-size:16px;line-height:26px;text-wrap:pretty}
+.after dt[data-said]::before{content:'';display:inline-block;width:8px;height:8px;margin:0 10px 2px 0;border-radius:4px;background:var(--bad)}.after :target{scroll-margin-top:40svh}
+
+/* A small PC screen: the whole panel stays in sight. */
+@media(min-width:901px) and (max-height:820px){.opening{padding-top:24px}.manual h1{font-size:40px;line-height:44px}.opening p{font-size:16px;line-height:24px}.player{margin-top:24px}.landing nav.rise{padding-bottom:14px}.view{min-height:400px}}
+@media(max-width:1100px){.opening{grid-template-columns:minmax(0,1fr) 320px}.player{--gap:28px;grid-template-columns:minmax(0,1fr) 328px;padding:20px}.rise em{font-size:13px}.manual h1{font-size:44px;line-height:48px}}
+/* Chrome on half a screen, with OBS next to it. */
+@media(max-width:900px){.opening{grid-template-columns:minmax(0,1fr);padding-top:32px}.opening .which{width:100%;max-width:440px}.player{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.view{grid-row:auto;min-height:0;height:min(40svh,56vw)}.read{margin-top:24px}.turn{grid-column:1}.manual>.after{grid-template-columns:minmax(0,1fr);padding-top:80px}.manual>.after h2{max-width:none}
+  .rise em{display:none}}
+/* Where there is less room, one thing to do is shown at a time, so picture, words and buttons fit on one screen. */
+@media(max-width:900px),(max-height:740px){.step small{display:block}.step>ol{display:grid;margin-top:12px}.step>ol>li{grid-area:1/1;padding:0}.step>ol>li>i{display:none}.step>ol>li:not([data-at=now]){visibility:hidden;opacity:0!important}.step h3 button::after{content:none}}
+@media(min-width:901px) and (max-height:740px){.view{min-height:340px}.landing nav.rise{padding-bottom:10px}}
+@media(max-width:640px){
+  .opening{gap:16px;padding-top:24px}.manual h1{font-size:clamp(32px,9.6vw,40px);line-height:1.08}.opening p{font-size:16px;line-height:24px}
+  .player{margin:24px 8px 0;padding:16px;border-radius:20px}.landing nav.rise{padding:calc((var(--of) - 1)*4px) 0 8px}.manual .rise button,.manual .rise button:active{transform:translateY(calc((var(--n) - 1)*-4px))}.manual .rise button{height:44px;padding:10px 0 0}.rise button+button::before{height:6px}
+  .view{height:min(32svh,72vw);border-radius:12px}.read{margin-top:20px}
+  .manual .step h2{font-size:22px;line-height:28px}
+  .step ul li{padding:10px 0;font-size:15px;line-height:22px}.step [data-one] p{font-size:15px;line-height:24px}.turn{padding-top:20px}
+  .manual>.after{gap:16px;padding-top:72px}.manual>.after h2{font-size:30px;line-height:36px}.after :is(ol>li,dl>div){padding:16px 0}.after p,.after dd{font-size:15px;line-height:24px}
+}

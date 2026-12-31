@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {inLiveApp} from '../app/apps.ts';
+const chrome='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36';
+assert.equal(inLiveApp(`${chrome} OBS/33.0.3`,''),true);
+assert.equal(inLiveApp(chrome,'"Chromium";v="127", "Not)A;Brand";v="99"'),true);
+assert.equal(inLiveApp(chrome,'"Not)A;Brand";v="99", "Google Chrome";v="127", "Chromium";v="127"'),false);
+assert.equal(inLiveApp(`${chrome} Edg/127.0.0.0`,'"Microsoft Edge";v="127", "Chromium";v="127"'),false);
+assert.equal(inLiveApp(chrome.replace(' Safari',' Mobile Safari'),''),false);
+assert.equal(inLiveApp('Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0',''),false);
+assert.equal(inLiveApp('',''),false);

@@ -1,0 +1,157 @@
+/* The first group also draws the overlay in OBS. Changing it changes what viewers see. */
+:root{--gold:#F5B83D;
+--bg:#0A0A0B;--card:#141416;--sunk:#0F1012;--line:rgb(237 237 237/.1);--field:rgb(237 237 237/.38);
+--text:#EDEDED;--dim:#A6A6AB;--mute:#8A8A90;--accent:#60A5FA;--blue:#2563EB;--wait:#E9B44C;--good:#4CC38A;--bad:#F0626A;--radius:8px;
+--ui:'Geist Variable',sans-serif;--head:'Archivo Variable','Geist Variable',sans-serif;
+--ease-out:cubic-bezier(.23,1,.32,1);--press:160ms;--fast:150ms;--enter:200ms;--mark:240ms;--fill:600ms}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;font:15px/24px var(--ui)}
+/* Overlay pages have no main element, so they stay transparent in OBS. */
+html:has(main){color-scheme:dark;background:var(--bg);color:var(--text)}
+
+/* A stage is one Browser Source of 25 by 15 em, 400 x 240 at normal size. The overlay scales with it and is never cut off. */
+.stage{display:grid;width:100vw;height:100vh;overflow:hidden;--unit:min(4vw,6.6666vh)}
+.stage[data-place=tr]{justify-items:end}.stage[data-place=bl]{align-items:end}.stage[data-place=br]{place-items:end}.stage[data-place=center]{place-items:center}
+.stage[data-place=tl]{place-items:start}.stage[data-place=tr]{align-items:start}.stage[data-place=bl]{justify-items:start}
+.frame{width:100%;height:auto;aspect-ratio:5/3;container-type:size}.frame>.board{--unit:min(4cqw,6.6666cqh)}
+/* Fonts the streamer can pick, sized to match Inter. The browser only loads the one in use; letters a font lacks come from Inter. */
+@font-face{font-family:'Pick oswald';src:url('~@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2') format('woff2');font-weight:200 700;font-display:swap;size-adjust:100%}
+@font-face{font-family:'Pick bebas';src:url('~@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2') format('woff2');font-weight:400 700;font-display:swap;size-adjust:112%}
+@font-face{font-family:'Pick rajdhani';src:url('~@fontsource/rajdhani/files/rajdhani-latin-700-normal.woff2') format('woff2');font-weight:400 700;font-display:swap;size-adjust:112%}
+@font-face{font-family:'Pick nunito';src:url('~@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');font-weight:200 1000;font-display:swap;size-adjust:102%}
+@font-face{font-family:'Pick bangers';src:url('~@fontsource/bangers/files/bangers-latin-400-normal.woff2') format('woff2');font-weight:400 700;font-display:swap;size-adjust:104%}
+[data-font=oswald]{--face:'Pick oswald'}[data-font=bebas]{--face:'Pick bebas'}[data-font=rajdhani]{--face:'Pick rajdhani'}[data-font=nunito]{--face:'Pick nunito'}[data-font=bangers]{--face:'Pick bangers'}
+.board{--done:var(--good);--star:var(--gold);--rail:rgb(255 255 255/.18);--edge:rgb(255 255 255/.14);
+  display:grid;align-items:center;max-width:25em;font:700 var(--unit)/1 var(--face,'Inter Variable'),'Inter Variable',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left;
+  color:#fff;background:var(--panel);border-radius:var(--corner);box-shadow:inset 0 0 0 .0625em var(--edge)}
+.board[data-light]{--done:#0B7A48;--star:#C27803;--rail:rgb(0 0 0/.14);--edge:rgb(0 0 0/.12);color:#14161B}
+.board[data-bare]{--rail:rgb(0 0 0/.55);--edge:transparent;text-shadow:.06em 0 .02em var(--halo),-.06em 0 .02em var(--halo),0 .06em .02em var(--halo),0 -.06em .02em var(--halo),0 .08em .25em var(--halo)}
+.board b,.board i{display:block;font-style:normal;font-weight:700}.changed{display:inline-block;vertical-align:top}
+.badge{position:relative;display:grid;place-items:center}.badge .emblem{--w:inherit}.board[data-bare] .emblem,.board[data-bare] .stars svg{filter:drop-shadow(0 .08em .12em rgb(0 0 0/.7))}
+.stars{display:flex;align-items:center;gap:.3em;font-size:1.25em}.stars svg{width:1em;height:1em;fill:var(--star)}.stars[data-words]{font-size:.875em;font-weight:600}
+/* Win and Lose have the colour of the text until the streamer picks one. */
+.board .win{color:var(--win,inherit)}.board .lose{color:var(--lose,inherit)}.board i{font-size:.75em;letter-spacing:.04em}
+.tally,.tally>span{display:flex;align-items:baseline;gap:.25em}.tally{gap:.625em;font-size:1.125em}
+.form{display:flex;gap:1em;font-size:.875em;font-weight:600}.board .form .win{display:block}
+.aim{display:grid;grid-template-columns:1fr auto;gap:.5em 1em;font-size:.875em;font-weight:600}[data-reached] .togo,[data-reached][data-template=mini] .aim{color:var(--win,var(--done))}
+.track{grid-column:1/-1;height:.4286em;border-radius:.2143em;background:var(--rail);overflow:hidden}.fill{display:block;height:100%;border-radius:inherit;background:var(--tint);transform:translateX(var(--left))}
+
+[data-template=panel]{grid-template-columns:auto minmax(0,1fr) auto;column-gap:.625em;width:22.5em;padding:.25em 1em .25em .75em}
+[data-template=panel] .badge{--w:3.875em}[data-template=panel] .who{display:grid;gap:.5em}[data-template=panel] .name{font-size:1.375em}[data-template=panel] .name[data-long]{font-size:1.125em}
+[data-template=panel] .tally{gap:0;font-size:1em;padding-left:.625em;border-left:.0625em solid var(--edge)}[data-template=panel] .tally>span{display:grid;justify-items:center;gap:.5em;min-width:2.875em}[data-template=panel] .tally>span+span{margin-right:-.4em}
+[data-template=panel] .tally b{font-size:1.75em}[data-template=panel] .tally b[data-wide]{font-size:1.25em;line-height:1.4}
+[data-template=panel] .aim{grid-column:1/-1;margin:0 0 .5em .28em}
+
+[data-template=strip]{grid-template-columns:auto 1fr auto;column-gap:.5em;padding:.25em .875em .25em .5em}
+[data-template=strip] .badge{--w:2.25em}[data-template=strip] .who{display:flex;align-items:center;gap:.625em}[data-template=strip] .name{font-size:1.125em}[data-template=strip] .stars{font-size:1.125em}[data-template=strip] .stars[data-words]{font-size:.875em}
+[data-template=strip] .tally{justify-self:end;margin-left:.375em;padding-left:.75em;border-left:.0625em solid var(--edge)}
+[data-template=strip] .aim{grid-column:1/-1;grid-template-columns:auto minmax(4em,1fr) auto;align-items:center;gap:.75em;padding:.1em 0 .5em .4em;font-size:.8125em}[data-template=strip] .track{grid-area:1/2}
+
+/* The emblem sits outside the rows, so one, two or three lines all stay centred beside it. */
+:is([data-template=mini],[data-template=plain]){position:relative;align-content:center}:is([data-template=mini],[data-template=plain]) .badge{position:absolute;inset-block:0;margin:auto}
+[data-template=mini]{gap:.375em;min-height:5em;padding:.5em 1em .5em 5em}
+[data-template=mini] .badge{--w:3.25em;left:.5em;width:4em;height:4em}[data-template=mini] .badge[data-ring]{--w:2.5em}[data-template=mini] .who{display:flex;align-items:center;gap:.375em}[data-template=mini] .name{font-size:1.25em}
+[data-template=mini] .aim{display:block;font-size:.8125em}
+.ring{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:5}.ring circle{stroke:var(--rail)}.ring circle+circle{stroke:var(--tint);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:var(--ring)}
+
+[data-template=plain]{grid-template-columns:auto 1fr;gap:.5em 1em;min-height:6em;padding:.25em .25em .25em 6em;background:none}
+[data-template=plain] .badge{--w:5em;left:.25em;height:5.5em}[data-template=plain] .who{display:contents}[data-template=plain] .who>.changed{grid-column:1/-1}[data-template=plain] .name{font-size:1.625em}[data-template=plain] .name[data-long]{font-size:1.375em}
+[data-template=plain] .tally{font-size:1.25em}[data-template=plain] .aim{grid-column:1/-1}
+
+[data-template=score]{padding:.75em .5em .625em}[data-template=score] .tally{gap:0;font-size:1em}[data-template=score] .tally>span{display:grid;justify-items:center;gap:.4em;min-width:5em;padding:0 .75em}[data-template=score] .tally>span+span{border-left:.0625em solid var(--edge)}
+[data-template=score] .tally b{font-size:2.75em}[data-template=score] .tally i{font-size:.875em}
+
+[data-template=panel] .form{grid-column:1/-1;justify-content:space-between;margin:.25em 0 .5em .28em}[data-plainface][data-template=panel] .form{margin-left:0}[data-plainface][data-template=panel] :not(:first-child).form{margin-top:.75em}[data-template=panel] .form+.aim{margin-top:0!important}
+[data-template=strip] .form{grid-column:1/-1;padding:.1em 0 .5em .4em;font-size:.8125em}[data-plainface][data-template=strip] .form{padding:.5em 0 .1em}[data-plainface][data-template=strip] .form:first-child{padding:0}
+[data-template=mini] .form{gap:.75em;font-size:.8125em}[data-template=plain] .form{grid-column:1/-1}[data-template=plain] .form[data-full]{gap:.75em;font-size:.8125em}[data-template=score] .tally{justify-content:center}[data-template=score] .form{justify-content:center;margin-top:.75em}
+
+/* The streamer's own texts, a source of 400 x 100. */
+.stage.words{--unit:4vw}.frame.words{aspect-ratio:4;border-radius:10px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);margin-top:12px}.frame.words>.board{--unit:3.7cqw}
+[data-template=words]{display:flex;flex-wrap:wrap;gap:.35em 1em;padding:.5em .875em}[data-template=words] .changed{font-size:1.25em}[data-template=words] [data-long]{font-size:.8em}[data-template=words][data-bare]{padding:.25em}
+
+/* With parts switched off, the overlay shrinks to what is left. No :has() here: the browser in older OBS does not know it. */
+[data-trim]:not([data-template=mini],[data-template=plain]){grid-template-columns:var(--cols)}[data-trim]{width:auto}
+[data-trim] .track{min-width:12em}[data-template=strip][data-trim] .track{min-width:4em}[data-trim] .tally:first-child{margin-left:0;padding-left:0;border-left:0}
+[data-plainface][data-template=panel]{padding-block:.75em .375em}[data-plainface][data-template=strip]{padding:.5em .875em}[data-plainface][data-template=mini]{min-height:0;padding:.75em 1em}[data-plainface][data-template=plain]{min-height:0;padding:.25em}
+[data-plainface][data-template=panel] .aim{margin-left:0}[data-plainface][data-template=panel] :not(:first-child).aim{margin-top:.75em}[data-plainface][data-template=strip] .aim{padding:.5em 0 .25em}
+@media(prefers-reduced-motion:no-preference){.fill{transition:transform var(--fill) var(--ease-out)}.ring circle+circle{transition:stroke-dashoffset var(--fill) var(--ease-out)}[data-still] :is(.fill,.ring circle){transition:none}}
+
+h1,h2,h3,p,dl,dt,dd,ol,ul{margin:0;padding:0}ol,ul{list-style:none}
+h1,h2{font-weight:500;letter-spacing:-.025em;text-wrap:balance}h1{font-size:32px;line-height:40px}h2{font-size:16px;line-height:24px;letter-spacing:-.005em}h3{font:500 16px/24px var(--ui)}
+p{color:var(--dim);font-size:14px;line-height:20px;max-width:64ch;text-wrap:pretty}strong{font-weight:500}
+a{color:inherit;text-decoration:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+.brand{display:inline-flex;align-items:center;gap:10px;font:500 17px/24px var(--ui);letter-spacing:-.01em;white-space:nowrap}.brand svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.brand rect{fill:var(--blue);stroke:none}
+.brand span{display:inline-flex;align-items:center;gap:8px}.brand small{padding:1px 6px;border-radius:6px;background:rgb(96 165 250/.16);box-shadow:inset 0 0 0 1px rgb(147 197 253/.32);font:500 12px/16px var(--ui);letter-spacing:0;color:#93C5FD}
+/* A phone has no room next to the name, so there it goes under it. */
+@media(max-width:480px){.brand span{flex-direction:column;align-items:flex-start;gap:0;line-height:20px}.brand small{padding:0;background:none;box-shadow:none;line-height:13px}}
+label{font:500 14px/20px var(--ui)}
+input{display:block;width:100%;height:40px;padding:0 12px;border-radius:var(--radius);font:inherit;color:inherit;background:var(--sunk);border:1px solid var(--field)}
+input[type=number]{appearance:textfield;font-variant-numeric:tabular-nums}input::-webkit-inner-spin-button{display:none}
+
+/* Clear glass: a thin light film and a hairline, nothing else. */
+button,.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--radius);
+  font:500 14px/20px var(--ui);color:var(--text);white-space:nowrap;cursor:pointer;background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.1);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:transform var(--press) var(--ease-out),background-color var(--fast) ease,opacity var(--fast) ease}
+.primary,.button.primary{color:#fff;background:var(--blue);border-color:transparent}
+.danger{color:var(--bad)}.quiet{height:32px;padding:0 10px;background:none;border-color:transparent;color:var(--dim)}
+.big{height:48px;padding:0 24px;font-size:16px}.wide{width:100%}
+button:active:enabled,.button:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){button:hover:enabled,.button:hover{background-color:rgb(255 255 255/.12)}.primary:hover:enabled,.button.primary:hover{background-color:#1D4ED8}}
+/* The way in on the public pages: white where the page is black, black on the sky. */
+.button.light{color:#0A0A0B;background:#fff;border-color:transparent}.button.dark{color:#fff;background:var(--bg);border-color:transparent}
+.button.light,.button.dark{border-radius:12px}.button:is(.light,.dark).big{height:52px;padding:0 28px;border-radius:16px}
+@media(hover:hover) and (pointer:fine){.button.light:hover{background-color:#DCE6F7}.button.dark:hover{background-color:#1E2027}}
+/* Most saves finish sooner than this, so the buttons do not blink. */
+button:disabled{opacity:.45;cursor:default;transition-delay:0s,250ms,250ms}input:disabled{opacity:.5}
+:focus-visible,label:has(:focus-visible):not(:has(input:not(.sr))){outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){button:active:enabled,.button:active{transform:none}}
+.actions{display:flex;flex-wrap:wrap;gap:8px}[role=status]:empty,[role=alert]:empty{display:none}.error{color:var(--bad)}
+
+/* The public pages. What only the landing page has is in landing.css. */
+.landing{--frame:12px;--bar:68px;--pad:max(32px,calc(50% - 584px));display:flow-root}.landing>*{margin-inline:var(--pad)}
+/* The menu floats. Over the hero it is a tab of the black frame instead, see landing.css. */
+.landing header{position:sticky;z-index:5;top:0;display:flex;align-items:center;gap:32px;width:fit-content;height:var(--bar);margin-inline:auto;padding:var(--frame) 8px 0 18px;border-radius:0 0 20px 20px;isolation:isolate}
+.landing header::before,.landing header::after{position:absolute;z-index:-1}.landing header::after{content:'';inset:var(--frame) 0 0;border-radius:20px;background:#141416;box-shadow:inset 0 0 0 1px var(--line)}
+.landing header .button{border-radius:12px}.landing header .brand{gap:10px;font-size:15px}.landing header .brand:last-child{margin-right:10px}.landing header .brand svg{width:26px;height:26px}
+/* On a PC the menu is an ordinary row, so what the browser gives a popover is taken off. */
+#menu{position:static;width:auto;height:auto;margin:0;padding:0;border:0;overflow:visible;background:none}.menu{display:none}
+.landing nav{display:flex;gap:26px;color:var(--dim);font-size:14px}.landing nav a{padding:8px 0;transition:color var(--fast) ease}
+@media(hover:hover) and (pointer:fine){.landing nav a:hover{color:var(--text)}}
+footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;margin-top:64px;padding:32px 0;border-top:1px solid var(--line)}footer .brand{justify-self:start}footer p{justify-self:end}.landing footer nav{flex-wrap:wrap;justify-content:center;gap:0 32px;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){html:has(.landing){scroll-behavior:smooth}}
+
+/* Which app someone goes live with. A plate slides to the answer. */
+.which{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:60px 0 0;padding:4px;border:0;border-radius:12px;background:rgb(255 255 255/.05);box-shadow:inset 0 0 0 1px var(--line)}.which legend{float:left;grid-column:1/-1;padding:0 0 12px;margin-top:-36px;color:var(--mute);font-size:14px;line-height:20px}
+.which i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:9px;background:rgb(96 165 250/.16);box-shadow:inset 0 0 0 1px rgb(147 197 253/.42);transform:translateX(calc(var(--now)*100%))}
+.which label{position:relative;display:grid;place-items:center;height:44px;padding:0 12px;border-radius:9px;color:var(--dim);font-size:15px;white-space:nowrap;cursor:pointer;transition:color var(--fast) ease}.which label:has(:checked){color:var(--text)}
+@media(hover:hover) and (pointer:fine){.which label:hover{color:var(--text)}}@media(prefers-reduced-motion:no-preference){.which i{transition:transform 320ms var(--ease-out)}}
+
+.text,.paper article a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.paper article{max-width:680px;margin:64px auto 0;padding-inline:16px;color:var(--dim);font-size:16px;line-height:28px}.paper h1{color:var(--text);font-size:48px;line-height:52px;letter-spacing:-.04em}.paper article h2{margin-top:48px;color:var(--text);font-size:22px;line-height:28px;letter-spacing:-.02em}
+.paper article p{max-width:none;margin-top:12px;font-size:16px;line-height:28px}.paper article .when{color:var(--mute);font-size:14px;line-height:20px}.paper article ul{display:grid;gap:12px;margin-top:16px;padding-left:20px;list-style:disc}.paper article li::marker{color:var(--mute)}
+.paper article b{color:var(--text);font-weight:500}
+.paper header>.button{grid-column:-2}.paper dl{margin-top:16px}.paper dl>div{padding:16px 0;border-top:1px solid var(--line)}.paper dt{color:var(--text);font-weight:500}
+
+
+/* Shared by the overlays, the public pages and the dashboard. */
+.emblem{display:block;width:var(--w,48px);aspect-ratio:10/11;background:url(/ranks.webp) 0 calc(var(--i)*var(--w,48px)*-1.1)/100% auto no-repeat}
+.glyphs{display:block;width:100%;height:auto}
+.rungs{flex:none;width:22px;height:18px;fill:none;stroke:rgb(255 255 255/.2);stroke-width:3;stroke-linecap:round}.rungs path{transition:stroke var(--mark) ease}.rungs [data-lit]{stroke:var(--accent)}
+.mark{width:20px;height:20px;fill:none;stroke:var(--field);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.mark[data-ok]{stroke:#fff}.mark[data-ok] circle{fill:var(--blue);stroke:var(--blue)}
+
+/* Too narrow for a tab: the black frame itself becomes the menu, and the list grows out of it. */
+@media(max-width:760px){.landing{--frame:8px;--bar:60px}.landing header{gap:4px;width:auto;margin-inline:0;padding:0 8px 0 16px;border-radius:0;background:var(--bg)}.landing header::after{content:none}.landing header>.brand{margin-right:auto}
+.landing header .button,.landing .menu{height:44px}.menu{display:inline-flex;padding-inline:12px;background:none;border-color:transparent;color:var(--text)}
+#menu{position:fixed;inset:var(--bar) 0 auto;width:auto;padding:0 8px 16px;color:var(--text);background:var(--bg);border-radius:0 0 24px 24px;box-shadow:0 1px var(--line),0 24px 48px rgb(0 0 0/.5)}#menu:not(:popover-open){display:none}#menu:popover-open{display:grid;gap:0}
+#menu a{padding:12px 8px;font:600 26px/32px var(--head);font-stretch:112%;letter-spacing:-.02em;color:var(--text)}}
+#menu::backdrop{background:rgb(4 8 24/.5);opacity:0;transition:opacity 200ms ease,display 200ms allow-discrete,overlay 200ms allow-discrete}#menu:popover-open::backdrop{opacity:1}@starting-style{#menu:popover-open::backdrop{opacity:0}}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){#menu{clip-path:inset(0 0 100%);transition:clip-path 180ms var(--ease-out),display 180ms allow-discrete,overlay 180ms allow-discrete}#menu:popover-open{clip-path:inset(0 0 -80px);transition-duration:320ms}
+#menu a{transition:transform 320ms var(--ease-out),opacity 200ms ease}#menu a:nth-child(2){transition-delay:35ms}#menu a:nth-child(3){transition-delay:80ms}
+@starting-style{#menu:popover-open{clip-path:inset(0 0 100%)}#menu:popover-open a{opacity:0;transform:translateY(-10px)}}}
+@media(max-width:640px){button:not(.quiet),.button,input:not([type=radio],[type=checkbox]){height:44px}
+.landing{--pad:16px}.which label{padding:0 6px;font-size:14px}
+.paper article{margin:32px 16px 0;padding:0}.paper h1{font-size:36px;line-height:40px}
+footer{grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px;margin-top:48px}footer>*{justify-self:center!important}}
+.watch dt{overflow-wrap:anywhere}.watch dd{font-size:15px;line-height:24px}.watch summary{width:fit-content;margin-top:4px;color:var(--text);cursor:pointer}.watch pre{margin-top:8px;padding:12px 16px;overflow-x:auto;border-radius:10px;background:rgb(255 255 255/.04);font:12px/20px ui-monospace,monospace}
+.lost .actions{margin-top:32px}.lost .actions a{color:var(--text);text-decoration:none}

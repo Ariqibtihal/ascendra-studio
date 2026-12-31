@@ -1,0 +1,1017 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AutoRank · Uji lokal</title>
+<script>
+function captureDelay(elapsedMs){return Math.max(0,400-elapsedMs);}
+function screenshot(sourceName,rank) {
+  if(typeof sourceName!=='string'||!sourceName.trim()) throw Error('Pilih sumber OBS.');
+  return {sourceName,imageFormat:'png',imageWidth:fractions[rank] || rank===immortal || rank==='Rank belum pasti' || rank==='rank'?1600:800};
+}
+const immortal='Mythical Immortal';
+const resultRanks=['Epic','Legend','Mythic','Mythical Honor','Mythical Glory',immortal,'Penempatan Mythic'];
+function immortalStars(text){return /^[1-9]\d{2,3}$/.test(text)?Number(text):null;}
+const fractions={'Mythic':[0,25,112],'Mythical Honor':[25,50,104],'Mythical Glory':[50,100,107]};
+function starFraction(rank,text){
+  const [min,max]=fractions[rank]??[];
+  const n=Number(text.split('/')[0]);
+  return n>=min && n<max && Number.isInteger(n) && text===`${n}/${max}` ? n : null;
+}
+function fractionRank(label,similarity,text){
+  if(!fractions[label] && label!=='Rank belum pasti') return null;
+  const rank=Object.keys(fractions).find(tier=>starFraction(tier,text)!=null);
+  return rank && (rank===label || similarity<.8) ? rank : null;
+}
+function dimSlash(rows){
+  const peaks=rows.map(row=>row.indexOf(Math.max(...row)));
+  // Compare against the valley away from the adjacent digit at either tip.
+  return rows.every((row,i)=>{
+    const peak=peaks[i];
+    const left=Math.min(...row.slice(0,peak)),right=Math.min(...row.slice(peak+1));
+    return peak>0 && peak<row.length-1 && row[peak]>=145 && row[peak]-(i===0?left:i===2?right:Math.max(left,right))>=25;
+  })
+    && peaks[0]>peaks[1] && peaks[1]>=peaks[2] && peaks[0]-peaks[2]>=2;
+}
+function stableStars(){
+  let key,previous,start,count,screenStart,drop,seen,sightings=0,fell=false;
+  return (rank,stars,seconds,animated=false,outcome)=>{
+    const gap=seconds<=previous || seconds-previous>1;
+    if(!animated || gap){screenStart=undefined;seen=undefined;sightings=0;fell=false;}
+    if(animated) screenStart??=seconds;
+    const current=`${rank}:${stars}`;
+    if(key!==current || gap){
+      // Both values must be observed. Never derive the displayed number from the loss.
+      drop=!gap && animated && rank===immortal && stars!=null && key===`${rank}:${stars+1}` &&
+        count>=3 && previous-start>=.75 && seconds-screenStart>=3.5;
+      key=current;start=seconds;count=0;
+    }
+    previous=seconds;
+    count++;
+    // A win updates the number within the first second. A loss drops it seconds later.
+    if(animated && stars!=null){
+      if(stars===seen) sightings++;
+      else{fell=stars===seen-1 && sightings>=2;seen=stars;sightings=1;}
+    }
+    if(animated && rank!==immortal && outcome==='Defeat'){
+      // The old number stays up for three to six seconds after a loss. Wait for the drop.
+      return count>=2 && seconds-start>=.4 && (fell || (seconds-screenStart>=6.5 && count>=3)) ? stars : null;
+    }
+    if(animated && rank!==immortal && outcome==='Victory' && count>=5 && seconds-start>=1.6) return stars;
+    if(animated && seconds-screenStart<4) return null;
+    if(drop && outcome==='Defeat' && count>=2 && seconds-start>=.4) return stars;
+    return count>=3 && seconds-start>=.75 ? stars : null;
+  };
+}
+// The old star row stays up for seconds. Trust a new row, or one that never moves.
+function settledRow(){
+  let last,first,key,start,count=0,seenAt;
+  return (rank,stars,seconds,won)=>{
+    if(seconds<last || seconds-last>4) first=key=undefined;
+    if(stars==null) return null;
+    last=seconds;
+    const current=`${rank}:${stars}`;
+    if(key!==current){key=current;start=seconds;count=0;}
+    count++;
+    // Players often skip the screen right after the star lands, leaving a single capture.
+    // A win can only add stars, so one extra star is enough proof there.
+    if(won && first===`${rank}:${stars-1}`) return stars;
+    if(count<3 || seconds-start<.75) return null;
+    if(first===undefined){first=current;seenAt=start;}
+    return current!==first || seconds-seenAt>=10 ? stars : null;
+  };
+}
+function tracker(sourceName) {
+  let result,rank,start,previous,conflict,lastPair,lockedUntil=-1;
+  let teams,lastTeams,countedAt;
+  // ponytail: short reconnect guard per OBS input, not a permanent match ID.
+  const key=sourceName && `autorank:last:${sourceName}`;
+  let restored;
+  if(key){
+    try{restored=JSON.parse(localStorage.getItem(key));}catch{ /* in-memory guard only */ }
+  }
+  return (label, seconds,rosters) => {
+    if(seconds<previous) start=undefined;
+    previous=seconds;
+    if(label==='Lobby'||label==='Stalled'){
+      start=undefined;
+      if(label==='Lobby'){
+        lastPair=restored=undefined;
+        if(key) try{localStorage.removeItem(key);}catch{ /* storage blocked */ }
+      }
+      return null;
+    }
+    const outcome=label==='Victory'||label==='Defeat';
+    if ((!outcome&&!resultRanks.includes(label)) || seconds < lockedUntil) return null;
+    if (start === undefined || seconds - start > 20) {
+      result = rank = teams = null;
+      conflict=false;
+      start = seconds;
+    }
+    const prior=outcome?result:rank;
+    if(prior && prior!==label) conflict=true;
+    if(outcome){result=label;teams=rosters??teams;}
+    else {
+      rank=label;
+      if(!result && !conflict) start=seconds;
+    }
+    if (conflict || !rank || !result) return null;
+    // ponytail: without a lobby, require different hero columns on both sides.
+    // When either roster is unknown, a full draft plus match cannot fit in 4.5 minutes.
+    const pair=`${rank}:${result}`;
+    if(restored?.pair===pair && Date.now()<restored.until) return null;
+    if(pair===lastPair){
+      const known=lastTeams && teams?.length===2;
+      if(known ? !teams.every((team,i)=>team.reduce((sum,v,j)=>sum+v*lastTeams[i][j],0)<.6)
+        : seconds-countedAt<270) return null;
+    }
+    lastPair=pair;
+    restored=undefined;
+    if(key) try{
+      localStorage.setItem(key,JSON.stringify({pair,until:Date.now()+300000}));
+    }catch{ /* storage blocked */ }
+    lastTeams=teams;countedAt=seconds;
+    lockedUntil = seconds + 120;
+    return result;
+  };
+}
+</script>
+<style>
+:root{color-scheme:dark;--ink:#ededed;--line:#26262a;--soft:#202023;--hover:#434349;--paper:#0c0c0d;--field:#66666a;--muted:#a6a6ab;--accent:#3b82f6;--radius:8px;--ease-out:cubic-bezier(.23,1,.32,1);--press:160ms;--fast:150ms}
+body{margin:0 auto;padding:32px 16px;max-width:70ch;font:16px/24px Inter,sans-serif;color:var(--ink);background:var(--paper)}
+h1{font:700 36px/44px Inter,sans-serif;margin:8px 0}p{color:var(--muted);margin:8px 0 16px}strong{color:var(--accent)}
+button{border:0;border-radius:var(--radius);background:var(--soft);padding:0 16px;min-height:44px;font:500 14px/20px Inter,sans-serif;cursor:pointer;color:inherit}
+button:first-child,#connect,#run{background:var(--ink);color:var(--paper)}button:hover:enabled{box-shadow:inset 0 0 0 2px var(--hover)}button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}button:disabled{opacity:.5;cursor:default}
+nav,article{display:flex;align-items:center;flex-wrap:wrap;gap:8px}article{border-top:1px solid var(--line);padding:12px 0;font-size:14px}img{width:16%;border-radius:var(--radius)}video{width:100%;margin-top:16px}output{display:block;margin:16px 0;font-weight:600}
+fieldset{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:var(--radius)}
+input,select{box-sizing:border-box;max-width:100%;height:40px;border:1px solid var(--field);border-radius:var(--radius);padding:0 12px;font:inherit;color:inherit;background:#09090a}nav input,nav select{flex:1;min-width:0}
+label{display:block;margin:8px 0}html:has(.embedded){overflow:hidden}body.embedded{background:none;display:flow-root;padding:0;max-width:none;font:14px/20px 'Geist Variable',sans-serif}.embedded button,.embedded input,.embedded select{font:500 14px/20px 'Geist Variable',sans-serif;height:40px;min-height:40px}.embedded button{color:var(--ink);background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.1);touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform var(--press) var(--ease-out),background-color var(--fast) ease}.embedded button:hover:enabled{box-shadow:none;background-color:rgb(255 255 255/.12)}.embedded #connect,.embedded #run,.embedded #share{color:#fff;background-color:#2563eb;border-color:transparent}.embedded #connect:hover:enabled,.embedded #run:hover:enabled,.embedded #share:hover:enabled{background-color:#1d4ed8}.embedded button:active:enabled{transform:scale(.97)}@media(prefers-reduced-motion:reduce){.embedded button:active:enabled{transform:none}}.embedded label{font-weight:500;margin:16px 0 4px}.embedded small{font-size:14px}.embedded fieldset{border:0;padding:0;margin:0 0 12px}.embedded legend{display:none}.embedded output{min-height:40px;margin:12px 0 0;font:400 13px/20px 'Geist Variable',sans-serif;color:var(--muted)}.embedded #frame,.embedded #stop:disabled,.embedded #share:disabled,.embedded output:empty{display:none}.embedded #sources label{margin-top:0}.embedded:is([data-step=choose],[data-step=running],[data-step=still],[data-step=missing]) :is(small,label[for=secret],nav:has(#secret)){display:none}.embedded:is([data-step=running],[data-step=still],[data-step=missing]) #run{display:none}.embedded:is([data-step=running],[data-step=still],[data-step=missing]) #source{opacity:1;color:var(--muted)}#frame{width:100%;margin-top:12px}small{color:var(--muted)}
+</style>
+<body><strong>AutoRank / Eksperimen lokal</strong><h1>Uji deteksi Ranked</h1>
+<p>Pilih sumber gameplay dari OBS. Gambar diproses di browser ini, tanpa audio atau unggahan.</p>
+<fieldset><legend>OBS Studio · 127.0.0.1:4455</legend>
+<small>Di OBS buka Tools → WebSocket Server Settings, centang Enable, lalu klik Show Connect Info untuk melihat kata sandinya.</small>
+<label for="secret">Kata sandi WebSocket OBS</label>
+<nav><input type="password" id="secret" autocomplete="off"><button id="connect" disabled>Hubungkan OBS</button></nav>
+<div id="sources" hidden><label for="source">Sumber gameplay</label><nav><select id="source"></select><button id="run" disabled>Mulai deteksi</button></nav></div>
+<img id="frame" hidden alt="Pratinjau sumber OBS terpilih"></fieldset>
+<nav><button id="share" disabled>Bagikan jendela</button><button id="file" disabled>Buka video</button><button id="stop" disabled>Berhenti</button></nav>
+<input hidden type="file" accept="video/*" id="pick"><video hidden muted playsinline></video><canvas id="whole" hidden></canvas><canvas id="game" hidden></canvas>
+<output id="status">Memuat…</output>
+<p>Acuan rank dan judul dihitung dari contoh, termasuk video CHK TEAM Official, Sahar Hang Gaming dan YUKI MLBB (CC BY 3.0).</p>
+<script>
+/* chess */
+</script>
+<script>
+const $ = id => document.getElementById(id);
+// Numbers measured from example screens. The pictures themselves are never shipped.
+const references = /* references */null;
+const version='/* version */';
+const canvas = document.createElement('canvas');
+canvas.width=400; canvas.height=180;
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+// ponytail: one landscape game panel; don't reconstruct text behind overlays.
+const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+const panel=document.createElement('canvas').getContext('2d');
+function gameplay(source){
+  const width=source.videoWidth||source.naturalWidth||source.width;
+  const height=source.videoHeight||source.naturalHeight||source.height;
+  const scale=Math.min(1,800/width,900/height);
+  const w=Math.round(width*scale),h=Math.round(height*scale);
+  if(w<160 || h<90) return source;
+  if(probe.canvas.width!==w) probe.canvas.width=w;
+  if(probe.canvas.height!==h) probe.canvas.height=h;
+  probe.globalCompositeOperation='copy';
+  probe.drawImage(source,0,0,w,h);
+  const d=probe.getImageData(0,0,w,h).data;
+  function margin(start,step,stride,length,limit){
+    for(let i=0;i<limit;i++){
+      let lit=0;
+      for(let j=0;j<64;j++){
+        const k=4*(start+i*step+Math.floor(j*length/64)*stride);
+        if(Math.max(d[k],d[k+1],d[k+2])>24 && ++lit>=4) return i;
+      }
+    }
+    return 0;
+  }
+  let top=margin(0,w,1,w,h*.85),bottom=h-margin((h-1)*w,-w,1,w,h*.85);
+  const left=margin(0,1,w,h,w*.45),right=w-margin(w-1,-1,w,h,w*.45);
+  const span=right-left;
+  if(span/(bottom-top)<2.05){
+    // Strong horizontal separators, including colored streamer headers/footers.
+    let best=0;
+    const cuts=[];
+    for(let y=top+1;y<bottom;y++){
+      let edge=0;
+      for(let i=0;i<80;i++){
+        const k=4*(y*w+left+Math.floor(i*span/80)),p=k-4*w;
+        if(Math.abs(d[k]-d[p])+Math.abs(d[k+1]-d[p+1])+Math.abs(d[k+2]-d[p+2])>60) edge++;
+      }
+      if(edge>=38) cuts.push([y,edge]);
+    }
+    // Too many separators indicate texture rather than a reliable panel.
+    if(cuts.length>32) return source;
+    cuts.push([top,20],[bottom,20]);
+    for(const [a,u] of cuts) for(const [b,v] of cuts){
+      const ratio=span/(b-a);
+      if(ratio<2.08 || ratio>2.36 || Math.max(u,v)<70 || u+v<=best) continue;
+      best=u+v;top=a;bottom=b;
+    }
+  }
+  const aspect=span/(bottom-top);
+  if(aspect<1.7 || aspect>2.45 || (span===w && bottom-top===h)) return source;
+  if(w/h>=2.05 && aspect<2.05) return source;
+  const x=Math.round(left*width/w),y=Math.round(top*height/h);
+  const cw=Math.round(right*width/w)-x,ch=Math.round(bottom*height/h)-y;
+  if(panel.canvas.width!==cw) panel.canvas.width=cw;
+  if(panel.canvas.height!==ch) panel.canvas.height=ch;
+  panel.globalCompositeOperation='copy';
+  panel.drawImage(source,x,y,cw,ch,0,0,cw,ch);
+  return panel.canvas;
+}
+function pixels(source) {
+  ctx.drawImage(source,0,0,400,180);
+  return ctx.getImageData(0,0,400,180).data;
+}
+function feature(data, [x,y,w,h]) {
+  const values=[];
+  for(let j=y;j<y+h;j+=2) for(let i=x;i<x+w;i+=2){
+    const k=(400*j+i)*4;
+    values.push(data[k],data[k+1],data[k+2]);
+  }
+  const mean=values.reduce((a,b)=>a+b)/values.length;
+  const norm=Math.sqrt(values.reduce((s,v)=>s+(v-mean)**2,0)) || 1;
+  return values.map(v=>(v-mean)/norm);
+}
+// ponytail: fixed result layouts only. Reject merged, tiny or ambiguous glyphs.
+const strip=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+function glyphs(threshold=195,greenOnly=false){
+  const {width:w,height:h}=strip.canvas;
+  const rgba=strip.getImageData(0,0,w,h).data;
+  const lit=(x,y)=>{const k=4*(y*w+x);return (greenOnly?rgba[k+1]:Math.min(rgba[k],rgba[k+1],rgba[k+2]))>=threshold;};
+  const runs=[];
+  let left,top=h,bottom=-1;
+  for(let x=0;x<=w;x++){
+    let ink=false;
+    for(let y=0;x<w && y<h;y++) if(lit(x,y)){
+      ink=true;left??=x;top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    if(ink || left===undefined) continue;
+    const height=bottom-top+1,width=x-left;
+    if(height>=9 && width>=2){
+      const bits=[];
+      for(let j=0;j<20;j++) for(let i=0;i<14;i++)
+        bits.push(lit(left+Math.floor((i+.5)*width/14),top+Math.floor((j+.5)*height/20)));
+      runs.push({bits,height,left,width,top});
+    }
+    left=undefined;top=h;bottom=-1;
+  }
+  return runs;
+}
+const digits=[],extraDigits=[];
+function readFraction(source,rank,compact=false,tall=false){
+  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;
+  const whole=rank===immortal;
+  if((!whole && !fractions[rank]) || h<360) return null;
+  if(!digits.length){
+    strip.canvas.width=48;strip.canvas.height=48;
+    for(const font of ['Arial','Segoe UI','Tahoma','Arial Narrow']){
+      const extra=font==='Tahoma'||font==='Arial Narrow';
+      for(let size=extra?14:16;size<=32;size+=extra?2:4) for(const weight of [400,700]) for(const char of '0123456789/'){
+        strip.fillStyle='black';strip.fillRect(0,0,48,48);
+        strip.font=`${weight} ${size}px ${font}`;strip.fillStyle='white';strip.fillText(char,4,36);
+        const glyph=glyphs()[0];
+        if(glyph) (extra?extraDigits:digits).push({char,...glyph});
+      }
+    }
+    extraDigits.push(...digits);
+  }
+  // Skip the bright edge of the star icon to the left of the numerator.
+  strip.canvas.width=Math.round(w*(whole ? .065 : .09));strip.canvas.height=Math.round(h*.0667);
+  const x=tall ? .501 : compact ? .499 : whole ? .5025 : .47;
+  const y=tall ? 133 : compact ? 112 : whole ? 107 : fractions[rank][2];
+  strip.drawImage(source,-Math.round(w*x),-Math.round(h*(y-6)/180));
+  const row=tall?null:glyphs();
+  // Some Mythic result screens put the fraction below the usual baseline.
+  const lower=rank==='Mythic' && row.some(g=>g.top+g.height===strip.canvas.height);
+  if(lower) strip.drawImage(source,-Math.round(w*x),-Math.round(h*(y-2)/180));
+  if(tall || lower){
+    // The animated blue background changes contrast even when the digits stay still.
+    let result=null,hits=0;
+    for(const threshold of [158,170,180,190,200,210,220]){
+      const run=glyphs(threshold);
+      if(lower && run.some(g=>!g.top || g.top+g.height===strip.canvas.height)) continue;
+      const candidate=decodeRow(run,extraDigits,whole);
+      if(!candidate) continue;
+      if(lower && starFraction(rank,candidate.text)==null) return null;
+      if(result && result.text!==candidate.text) return null;
+      result=candidate;hits++;
+    }
+    return hits>=2?result:null;
+  }
+  const dim=glyphs(190);
+  return decodeRow(row,digits,whole) ?? decodeRow(dim,digits,whole) ?? decodeRow(row,extraDigits,whole) ?? decodeRow(dim,extraDigits,whole);
+}
+function matchDigit(bits,templates){
+  // Above 48+8 mismatches a template can neither win nor invalidate the margin.
+  let best=57,second=57,character=null;
+  for(const d of templates){
+    let errors=0;
+    for(let i=0;i<bits.length;i++){
+      if(bits[i]!==d.bits[i] && ++errors>=second) break;
+    }
+    if(errors<best){
+      if(character!==d.char) second=best;
+      best=errors;character=d.char;
+    }else if(character!==d.char && errors<second) second=errors;
+  }
+  return best<=48 && second-best>=9 ? character : null;
+}
+function decodeRow(row,templates,whole){
+  if(whole){
+    if(row.length<3 || row.length>4 || !row[0].left || row.at(-1).left+row.at(-1).width>=strip.canvas.width) return null;
+  }else if(row.length<4 || row.length>6) return null;
+  let text='';
+  for(const {bits,height} of row){
+    if(Math.abs(height-row[0].height)>height*.3) return null;
+    const char=matchDigit(bits,templates);
+    if(char==null) return null;
+    text+=char;
+  }
+  if(whole) return immortalStars(text)==null?null:{text,dim:false};
+  if(text.includes('/')) return {text,dim:false};
+  // Compression can erase the slash at the digit threshold. Require visible diagonal ink.
+  const {left,width,top,height}=row[1];
+  const start=left+width+1,gap=row[2].left-start-1;
+  if(gap<height*.4 || gap>height) return null;
+  const bands=[.1,.45,.8].map(f=>{
+    const data=strip.getImageData(start,top+Math.floor(height*f),gap,1).data;
+    return Array.from({length:gap},(_,i)=>Math.min(data[4*i],data[4*i+1],data[4*i+2]));
+  });
+  return dimSlash(bands)?{text:text.slice(0,2)+'/'+text.slice(2),dim:true}:null;
+}
+function slotStars(data,spacing,y){
+  let slots='';
+  for(let slot=-2;slot<=2;slot++){
+    const x=200+slot*spacing;
+    let sum=0;
+    for(let j=y-2;j<=y+2;j++) for(let i=x-2;i<=x+2;i++) sum+=data[(400*j+i)*4];
+    slots+=sum/25>155?'1':sum/25<90?'0':'?';
+  }
+  return /^1+0*$/.test(slots)?slots.lastIndexOf('1')+1:null;
+}
+const refs=[];
+// ponytail: first slot of the compact landscape lobby only; corroborate, never infer a new value.
+function lobbyMatches(source,expected){
+  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;
+  if(h<360 || w/h<2.1 || w/h>2.25) return false;
+  const ref=refs.find(r=>r.compact),x=w/798,y=h/368;
+  ctx.drawImage(source,100*x,141*y,39*x,48*y,166,20,68,72);
+  const core=feature(ctx.getImageData(0,0,400,180).data,ref.box);
+  if(ref.vector.reduce((s,v,i)=>s+v*core[i],0)<.68) return false;
+  strip.canvas.width=72;strip.canvas.height=36;
+  strip.drawImage(source,118*x,198*y,24*x,12*y,0,0,72,36);
+  // Gold digits on blue: green separates the strokes from the sky.
+  return decodeRow(glyphs(196,true),extraDigits,true)?.text===String(expected);
+}
+// Position-tolerant search on a 90 px high copy. The UI scales with height and stays
+// horizontally centered, so only size and vertical offset vary between devices and streams.
+const small=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+const emblems=[],titles=[];
+function patch(draw,w,h,color){
+  small.canvas.width=w;small.canvas.height=h;
+  small.imageSmoothingQuality='high';
+  draw(small);
+  const d=small.getImageData(0,0,w,h).data,at=[],v=[];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const k=4*(y*w+x);
+    if(d[k+3]<=128) continue;
+    if(color) for(let c=0;c<3;c++){at.push([x,y,c]);v.push(d[k+c]);}
+    else{at.push([x,y,0]);v.push(d[k]+d[k+1]+d[k+2]);}
+  }
+  const mean=v.reduce((a,b)=>a+b)/v.length;
+  const norm=Math.sqrt(v.reduce((s,a)=>s+(a-mean)**2,0))||1;
+  return {w,h,color,at,v:Float32Array.from(v,a=>(a-mean)/norm)};
+}
+function shrink(source){
+  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;
+  small.canvas.width=Math.round(90*w/h);small.canvas.height=90;
+  small.imageSmoothingQuality='high';
+  small.drawImage(source,0,0,small.canvas.width,90);
+  const {data,width}=small.getImageData(0,0,small.canvas.width,90);
+  const gray=new Float32Array(width*90);
+  for(let i=0;i<gray.length;i++) gray[i]=data[4*i]+data[4*i+1]+data[4*i+2];
+  return {data,gray,width};
+}
+function correlate({data,gray,width},{w,h,color,v,at,offsets},cy,dx){
+  const x=Math.round((width-w)/2)+dx,y=cy-(h>>1);
+  if(x<0 || y<0 || x+w>width || y+h>90) return -1;
+  const base=y*width+x;
+  if(offsets.width!==width){
+    offsets.width=width;
+    offsets.list=Int32Array.from(at,([i,j,c])=>color?4*(j*width+i)+c:j*width+i);
+  }
+  const list=offsets.list;
+  let sum=0,square=0,dot=0;
+  // Emblem samples are consecutive RGB triples. Keep the same dot-product order.
+  if(color){
+    for(let i=0;i<v.length;i+=3){
+      const k=4*base+list[i],r=data[k],g=data[k+1],b=data[k+2];
+      sum+=r+g+b;square+=r*r+g*g+b*b;
+      dot+=r*v[i];dot+=g*v[i+1];dot+=b*v[i+2];
+    }
+  }else for(let i=0;i<v.length;i++){const p=gray[base+list[i]];sum+=p;square+=p*p;dot+=p*v[i];}
+  return dot/(Math.sqrt(square-sum*sum/v.length)||1);
+}
+function search(view,groups,rows){
+  // Coarse pass over every group, then refine only around the leaders.
+  const found=groups.map(({label,patches})=>{
+    let best={label,score:-1};
+    for(const p of patches) for(let cy=rows[0];cy<=rows[1];cy+=2) for(const dx of [-2,0,2]){
+      const score=correlate(view,p,cy,dx);
+      if(score>best.score) best={label,score,cy,dx,h:p.h,p};
+    }
+    return best;
+  });
+  for(const b of found) if(b.p && b.score>.5){
+    const {cy,dx,p}=b;
+    for(let y=cy-1;y<=cy+1;y++) for(let x=dx-1;x<=dx+1;x++){
+      const score=correlate(view,p,y,x);
+      if(score>b.score) Object.assign(b,{score,cy:y,dx:x});
+    }
+  }
+  return found.sort((a,b)=>b.score-a.score);
+}
+function locate(source){
+  const view=shrink(source);
+  const [title]=search(view,titles,[34,56]);
+  if(title.score>=.55) return {label:title.label};
+  const [first,second]=search(view,emblems,[24,40]);
+  // The four Mythic crowns share one shape. Color must separate them clearly.
+  if(first.score>=.74 && first.score-second.score>=.06) return first;
+  // Epic and Legend look unlike any other emblem, even inside a decorative frame.
+  if(['Epic','Legend'].includes(first.label) && first.score>=.62 && first.score-second.score>=.25) return first;
+  // Streams shift colors. The denominator (25, 50 or 100) can still settle the tier.
+  const crowns=[...Object.keys(fractions),immortal];
+  if(first.score<.62 || !crowns.includes(first.label) || !crowns.includes(second.label)) return null;
+  return {...first,unsure:[first.label,second.label]};
+}
+// Five gold or dark stars below the Epic and Legend emblems. Zero is a valid reading.
+function starRow(source,{dx}){
+  const height=source.videoHeight||source.naturalHeight||source.height,width=source.videoWidth||source.naturalWidth||source.width;
+  small.canvas.width=180;small.canvas.height=90;
+  small.imageSmoothingQuality='high';
+  const unit=height/360,left=width/2+dx*height/90-90*unit;
+  small.drawImage(source,left,195*unit,180*unit,90*unit,0,0,180,90);
+  const d=small.getImageData(0,0,180,90).data;
+  function mean(x,y,r){
+    const sum=[0,0,0];let n=0;
+    for(let j=Math.round(y-r);j<=y+r;j++) for(let i=Math.round(x-r);i<=x+r;i++){
+      const k=4*(180*j+i);n++;
+      for(let c=0;c<3;c++) sum[c]+=d[k+c];
+    }
+    return sum.map(v=>v/n);
+  }
+  const votes={};
+  // A cropped bottom edge changes the apparent scale by a few percent.
+  for(const scale of [.96,.98,1,1.02,1.04,1.06]) for(const shift of [-2,0,2]){
+    const y=360*.626*scale-195,step=360*.0866*scale;
+    let slots='';
+    for(let k=-2;k<=2;k++){
+      const x=90+shift+k*step;
+      const [r,g,b]=mean(x,y,2),around=[x-step/2,x+step/2].map(v=>mean(v,y,2));
+      const light=c=>c[0]+c[1]+c[2],back=Math.min(...around.map(light));
+      const plain=around.every(c=>c[0]-c[2]<60);
+      slots+=plain && r>180 && g>140 && r-b>70?'1':plain && light([r,g,b])<back*.72?'0':'?';
+    }
+    if(/^1*0*$/.test(slots)){const n=slots.lastIndexOf('1')+1;votes[n]=(votes[n]||0)+1;}
+  }
+  const found=Object.keys(votes);
+  return found.length===1 && votes[found[0]]>=2?Number(found[0]):null;
+}
+// Isolated shapes, so a star icon, progress bar or sparkle beside the digits can be dropped.
+function shapes(threshold,least,most){
+  const {width:w,height:h}=strip.canvas,d=strip.getImageData(0,0,w,h).data;
+  const mark=new Int32Array(w*h),found=[];
+  for(let i=0;i<mark.length;i++) if(Math.min(d[4*i],d[4*i+1],d[4*i+2])<threshold) mark[i]=-1;
+  for(let i=0;i<mark.length;i++){
+    if(mark[i]) continue;
+    const id=found.length+1,queue=[i];
+    let left=w,right=0,top=h,bottom=0;
+    mark[i]=id;
+    while(queue.length){
+      const k=queue.pop(),x=k%w,y=(k-x)/w;
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+      for(const [n,ok] of [[k-1,x>0],[k+1,x<w-1],[k-w,y>0],[k+w,y<h-1]]) if(ok && !mark[n]){mark[n]=id;queue.push(n);}
+    }
+    found.push({id,left,top,width:right-left+1,height:bottom-top+1,right,bottom});
+  }
+  return found.filter(g=>g.left>0 && g.right<w-1 && g.top>0 && g.bottom<h-1 && g.width>=2 && g.height>=least && g.height<=most && g.width<g.height*1.2)
+    .sort((a,b)=>a.left-b.left).map(g=>{
+      const bits=[];
+      for(let j=0;j<20;j++) for(let i=0;i<14;i++)
+        bits.push(mark[(g.top+Math.floor((j+.5)*g.height/20))*w+g.left+Math.floor((i+.5)*g.width/14)]===g.id);
+      return {...g,bits};
+    });
+}
+function anchoredFraction(source,{label,cy,dx,h}){
+  const height=source.videoHeight||source.naturalHeight||source.height,width=source.videoWidth||source.naturalWidth||source.width;
+  if(!fractions[label] || height<360) return null;
+  readFraction(source,label); // Builds the digit templates once.
+  const unit=h*height/90;
+  strip.canvas.width=Math.round(unit*.6);strip.canvas.height=Math.round(unit*.4);
+  strip.drawImage(source,-Math.round(width/2+dx*height/90-unit*.18),-Math.round(cy*height/90+unit*.62));
+  let result=null,hits=0;
+  for(const threshold of [160,175,190,205,220]){
+    const all=shapes(threshold,Math.max(8,unit*.065),unit*.15);
+    // The denominator's repeated height gives the text line. Drop shapes off that line.
+    const middle=all.map(g=>g.top+g.height/2).sort((a,b)=>a-b)[all.length>>1];
+    const line=all.filter(g=>Math.abs(g.top+g.height/2-middle)<=g.height*.2);
+    const row=decodeRow(line,digits,false)??decodeRow(line,extraDigits,false);
+    // Glare can swallow the last digits of the fixed denominator, never the numerator.
+    const [,top,below]=row&&!row.dim&&/^(\d+)\/(\d+)$/.exec(row.text)||[];
+    const total=String(fractions[label][1]);
+    const stars=below&&total.startsWith(below)?starFraction(label,`${top}/${total}`):null;
+    if(stars==null) continue;
+    if(result!=null && result!==stars) return null;
+    result=stars;hits++;
+  }
+  // Losing a leading digit is still plausible below 25, so ask for a second reading.
+  return label==='Mythic' && hits<2 ? null : result;
+}
+// ponytail: calibrated for Y36 landscape, player in first slot only.
+const badgeBox=[52,70,22,22];
+let legendBadge,mythicBadge;
+function lobbyReading(data){
+  const crop=feature(data,badgeBox);
+  const match=ref=>ref.reduce((s,v,i)=>s+v*crop[i],0);
+  const legend=match(legendBadge),mythic=match(mythicBadge);
+  if(mythic>.78 && mythic>legend+.05) return {label:'Lobby',rank:'Mythic',stars:null,text:'Lobi Mythic · bintang belum pasti'};
+  if(legend<.78 || legend<mythic+.05) return null;
+  let slots='';
+  for(const x of [54,58,62,66,70]){
+    let gold=0, blue=0;
+    for(let y=98;y<=99;y++) for(let i=x-1;i<=x+1;i++){
+      const k=4*(400*y+i),r=data[k],g=data[k+1],b=data[k+2];
+      if(r>175 && g>145 && r-b>70) gold++;
+      if(b>r+30) blue++;
+    }
+    slots+=gold>=2?'1':blue>=4?'0':'?';
+  }
+  const stars=/^1+0*$/.test(slots)?slots.lastIndexOf('1')+1:null;
+  return {label:'Lobby',rank:'Legend',stars,text:`Lobi Legend · ${stars?stars+' bintang':'bintang belum pasti'}`};
+}
+// ponytail: fixed regions for uncropped results; validate on native recordings before live use.
+function scene(data){
+  let red=0,crest=0,wideLeft=0;
+  let letters=0, blue=0, gold=0, darkBlue=0, bright=0,left=0,right=0,edges=0;
+  for(let y=14;y<100;y++) for(let x=48;x<252;x++){
+    const k=(400*y+x)*4, r=data[k], g=data[k+1], b=data[k+2];
+    if(y<26 && x<104 && b>r+30 && r<50) darkBlue++;
+    if(y>=65 && y<80 && x>=190 && x<210 && r>200) crest++;
+    if(y>=80 && x>=139 && x<150 && Math.min(r,g,b)>165) wideLeft++;
+    if(y>=35 && y<81 && x>=177 && x<223 && r>b+30 && g>b && r>135) gold++;
+    if(y>=80 && x>=150){
+      if(r>110 && r>g+60 && r>b+50) red++;
+      if(Math.min(r,g,b)>165){
+        letters++;
+        // Thin white strokes contrast with the blue background within two pixels.
+        if(x>=152 && x<248 && r-Math.min(data[k-8],data[k+8])>60) edges++;
+        if(x>=152 && x<160) left++;
+        if(x>=240 && x<248) right++;
+      }
+      if(b>r+35) blue++;
+      if(r>200 && g>200) bright++;
+    }
+  }
+  // A central skill flash lacks the two ends of a centered banner.
+  if(red>900 && crest>110 && letters>350 && edges>=150 && Math.min(wideLeft,right)>=10) return 'Defeat';
+  if(letters>300 && edges>=200 && blue>250 && bright>180 && Math.min(left,right)>=20 && Math.max(left,right)<120){
+    // A broad combat flash continues below the title. Wait for the lettering to clear.
+    let spill=0;
+    for(let y=100;y<110;y++) for(let x=152;x<248;x++){
+      const k=4*(400*y+x);
+      if(Math.min(data[k],data[k+1],data[k+2])>165) spill++;
+    }
+    if(spill<480) return 'Victory';
+  }
+  if(darkBlue>560 && gold>300 && blue>900) return 'Rank belum pasti';
+  return null;
+}
+function detect(data,exclude=-1,source,following=false){
+  const lobby=lobbyReading(data);
+  if(lobby) return lobby;
+  let best=.68, label=null,scoreboard=false,faded=false,compact=false,tall=false,dimCrown=false;
+  const aspect=source && (source.videoWidth||source.width)/(source.videoHeight||source.height);
+  const features=new Map();
+  for(const ref of refs){
+    if(ref.group===exclude || (ref.tall && !(aspect>=1.7 && aspect<=1.85))) continue;
+    if(!features.has(ref.box)) features.set(ref.box,feature(data,ref.box));
+    const current=features.get(ref.box);
+    const similarity=ref.vector.reduce((s,v,i)=>s+v*current[i],0);
+    if(following && fractions[ref.label] && similarity>.6) faded=true;
+    if(ref.tall && ref.label===immortal && similarity>.6) dimCrown=true;
+    if(similarity>(ref.threshold??best) && similarity>best){
+      best=similarity;label=ref.label;scoreboard=ref.scoreboard;compact=!!ref.compact;tall=!!ref.tall;
+    }
+  }
+  // A fading crown can trip the color fallback, but isn't evidence of a win.
+  let unread=false;
+  const place=source && label!==immortal && !scoreboard ? locate(source) : null;
+  if(place && resultRanks.includes(place.label)){
+    let tier=place.label,stars=null;
+    if(place.unsure){
+      const read=Object.keys(fractions).map(name=>[name,anchoredFraction(source,{...place,label:name})]).filter(r=>r[1]!=null);
+      if(read.length===1 && place.unsure.includes(read[0][0])) [tier,stars]=read[0];
+      else return {label:'Rank belum pasti',stars:null,text:'Rank belum pasti',retry:true};
+    }else if(fractions[tier]) stars=anchoredFraction(source,place);
+    // Placement matches use the same emblem without a number. Require the number.
+    if(tier==='Epic' || tier==='Legend') return {label:tier,stars:starRow(source,place),text:tier,row:true};
+    if(tier==='Mythic' && stars==null) unread=true;
+    else if(fractions[tier]) return {label:tier,stars,text:tier};
+    if(tier===immortal) return {label:tier,stars:null,text:tier};
+  }else if(place && place.label && !label) return {label:place.label,stars:null,text:place.label};
+  label ??= dimCrown ? 'Rank belum pasti' : scene(data);
+  if(label===immortal){
+    const row=source && readFraction(source,immortal,compact,tall);
+    return {label,stars:row?immortalStars(row.text):null,text:label,uncertain:compact||tall};
+  }
+  if(!label && faded) label='Rank belum pasti';
+  const uncertain=label==='Rank belum pasti';
+  if(source && (fractions[label] || uncertain)){
+    const rows=Object.keys(fractions).map(tier=>readFraction(source,tier)).filter(Boolean);
+    if(rows.length){
+      const {text}=rows[0];
+      const rank=rows.every(row=>row.text===text) && fractionRank(label,best,text);
+      if(!rank) return {label:'Rank belum pasti',stars:null,text:'Rank belum pasti'};
+      return {label:rank,stars:starFraction(rank,text),text:rank,uncertain:uncertain||rows.some(row=>row.dim)};
+    }
+    if(best<.8) label='Rank belum pasti';
+  }
+  if(!label && unread) return {label:'Rank belum pasti',stars:null,text:'Rank belum pasti',retry:true};
+  const stars=label==='Epic'?slotStars(data,12,96):label==='Legend'?slotStars(data,16,113):null;
+  if(label==='Legend' && stars==null) return {label:'Rank belum pasti',stars:null,text:'Rank belum pasti'};
+  const teams=scoreboard?[56,326].map(x=>feature(data,[x,54,18,87])):null;
+  return {label,teams,stars:stars||null,text:stars?`${label} · ${stars} bintang`:label||'Tidak dikenali'};
+}
+// Every vector has length one, so the stored whole numbers only need their direction.
+function unpack(text){
+  const whole=new Int16Array(Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer);
+  const norm=Math.sqrt(whole.reduce((sum,v)=>sum+v*v,0));
+  return Float64Array.from(whole,v=>v/norm);
+}
+async function init(){
+  const badge=new Image();
+  badge.src='data:image/png;base64,/* ranks */';
+  await badge.decode();
+  for(const [i,label] of ['Warrior','Elite','Master','Grandmaster','Epic','Legend','Mythic','Mythical Honor','Mythical Glory',immortal].entries()){
+    emblems.push({label,patches:[26,28,30,32,34,36,38,40,42].map(h=>patch(c=>c.drawImage(badge,0,i*176,160,176,0,0,Math.round(h*160/176),h),Math.round(h*160/176),h,true))});
+  }
+  for(const {label,patches} of references?.titles??[]) titles.push({label,patches:patches.map(({w,h,v})=>
+    ({w,h,color:false,at:Array.from({length:w*h},(_,i)=>[i%w,Math.floor(i/w),0]),v:unpack(v)}))});
+  for(const g of [...emblems,...titles]) for(const p of g.patches) p.offsets={};
+  const crown=[159,30,82,66];
+  ctx.fillStyle='#395789';ctx.fillRect(...crown);
+  ctx.drawImage(badge,0,9*176,160,176,159,30,82,72);
+  refs.push({label:immortal,box:crown,vector:feature(ctx.getImageData(0,0,400,180).data,crown)});
+  // Compact rank screen: compare the center, excluding animated side flares.
+  const core=[180,24,40,64];
+  ctx.fillRect(...core);
+  ctx.drawImage(badge,0,9*176,160,176,166,20,68,72);
+  refs.push({label:immortal,compact:true,box:core,vector:feature(ctx.getImageData(0,0,400,180).data,core)});
+  // In full-height 16:9 the emblem overlaps the fallback Victory banner.
+  const tallCore=[180,45,40,64];
+  ctx.fillRect(...tallCore);
+  ctx.drawImage(badge,0,9*176,160,176,159,41,82,72);
+  refs.push({label:immortal,tall:true,box:tallCore,vector:feature(ctx.getImageData(0,0,400,180).data,tallCore)});
+  if(!references) throw Error('Buka AutoRank.html hasil build.');
+  legendBadge=unpack(references.badges.legend);mythicBadge=unpack(references.badges.mythic);
+  const boxes={};
+  for(const {v,box,...ref} of references.refs) refs.push({...ref,box:boxes[box]??=box,vector:unpack(v)});
+  $('status').textContent=window===parent?'Siap':sharing && !sharable?'Buka dashboard ini di Google Chrome di PC.':'';
+  $('connect').disabled=false;
+  $('share').disabled=!sharable;
+  $('file').disabled=false;
+}
+const video=document.querySelector('video');
+let timer, localURL;
+// Frames are read from the stream itself: timers and videos slow down while the streamer looks at another window.
+const sharable=!!navigator.mediaDevices?.getDisplayMedia && !!window.MediaStreamTrackProcessor;
+let shared, mark;
+const sharing=new URLSearchParams(location.search).has('jendela');
+// The streamer chooses the game. Guessing it would count one game as the other.
+const watch=new URLSearchParams(location.search).get('game')==='mcgg'?observeChess:observe;
+let socket, watchdog, linked=false;
+// The dashboard keeps its own count.
+const tally=(wins,losses)=>window===parent?`Kandidat: ${wins} W / ${losses} L · `:'Terbaca: ';
+// The dashboard shows this next to its name, so a dropped connection is noticed.
+function tell(state,box){ document.body.dataset.step=state; if(window!==parent && location.protocol!=='file:') parent.postMessage({kind:'status',state,version,box},location.origin); }
+// The overlay runs in OBS on this PC, so OBS can tell it when to ask the server. No score goes this way.
+// While the overlay keeps hearing from us it asks the server far less often.
+let overlay='',beatAt=-Infinity;
+function nudge(state){
+  if(!linked || !overlay || socket?.readyState!==WebSocket.OPEN) return;
+  beatAt=performance.now();
+  socket.send(JSON.stringify({op:6,d:{requestId:'overlay',requestType:'CallVendorRequest',requestData:{
+    vendorName:'obs-browser',requestType:'emit_event',requestData:{event_name:'autorank',event_data:{id:overlay,state}}}}}));
+}
+function observe(publish=false,onReading,sourceName){
+  let rank,stars,previous='',stable=0,pendingUntil=-1,pendingRank;
+  const confirmStars=stableStars();
+  const confirmTier=stableStars();
+  const confirmRow=settledRow();
+  const feed=tracker(sourceName); let wins=0,losses=0,last='',tier='';
+  let previousFrame,changedAt,stalled=false,following=false,outcome,lobbyCheck,rowWon=false;
+  return (source,seconds,now=performance.now()/1000)=>{
+    const frame=gameplay(source);
+    const data=pixels(frame);
+    const unchanged=previousFrame && data.every((v,i)=>v===previousFrame[i]);
+    if(!stalled && now-changedAt>=5){
+      feed('Stalled',seconds);
+      confirmStars(null,null,seconds);
+      confirmTier(null,null,seconds);
+      previous=last=tier='';stable=0;rank=stars=null;pendingUntil=-1;
+      stalled=true;following=false;outcome=lobbyCheck=null;
+      if(publish) tell('still');
+      $('status').textContent=`${window===parent?tally(wins,losses):''}Gambar diam. Menunggu gambar bergerak…`;
+    }
+    if(unchanged) return null;
+    if(publish && stalled) tell('running');
+    previousFrame=data;changedAt=now;stalled=false;
+    let reading=detect(data,-1,frame,following);
+    // Some references include the black bars. Only retry a missed landscape frame.
+    if(frame!==source && (!reading.label || reading.retry) && probe.canvas.width/probe.canvas.height>=1.7){
+      const whole=detect(pixels(source),-1,source,following);
+      if(whole.label) reading=whole;
+    }
+    const numeric=!!fractions[reading.label] || reading.label===immortal;
+    const preview=numeric || reading.label==='Legend' || reading.label==='Epic';
+    following=numeric || reading.label==='Rank belum pasti';
+    if(!numeric && !(outcome && reading.label==='Rank belum pasti')) outcome=null;
+    let number=confirmStars(reading.label,reading.stars,seconds,following,outcome);
+    if(reading.label==='Epic' || reading.label==='Legend') number=confirmRow(reading.label,reading.stars,seconds,rowWon);
+    else if(numeric) rowWon=false;
+    // Confirm the compact emblem separately; 100 may still demote during animation.
+    const tierEvidence=reading.uncertain && reading.label===immortal && reading.stars>100;
+    const earlyTier=confirmTier(reading.label,tierEvidence?reading.stars:null,seconds);
+    if(reading.uncertain && number==null && earlyTier==null) reading.label=reading.text='Rank belum pasti';
+    if(preview) reading.text=reading.label+(number==null?'':` · ${number} bintang (beta)`);
+    // Beta: confirmed stars reach the overlay.
+    const confirmed=number;
+    const event=feed(reading.label,seconds,reading.teams);
+    if(event && numeric) outcome=event;
+    if(event) rowWon=event==='Victory' && !!reading.row;
+    if(event || number!=null || reading.label==='Lobby' || reading.label==='Victory' ||
+      (resultRanks.includes(reading.label) && reading.label!==immortal)) lobbyCheck=null;
+    if(event==='Defeat' && earlyTier!=null && number==null){
+      lobbyCheck={value:earlyTier,until:seconds+20,last:seconds,confirm:stableStars()};
+    }
+    if(lobbyCheck){
+      const {value,until,last,confirm}=lobbyCheck;
+      lobbyCheck.last=seconds;
+      if(seconds<last || seconds>until || (numeric && reading.stars!=null && reading.stars!==value)) lobbyCheck=null;
+      else if(confirm(immortal,!reading.label && lobbyMatches(frame,value)?value:null,seconds)!=null){
+        number=value;lobbyCheck=null;
+        tier=`${immortal} · ${value} bintang (uji lobi)`;
+      }
+    }
+    if(reading.label==='Lobby'){
+      rank=stars=null;pendingUntil=-1;
+      stable=previous===reading.text?stable+1:1;
+      if(publish && stable===3) parent.postMessage({kind:'lobby',rank:reading.rank,stars:reading.stars},location.origin);
+    }else if(resultRanks.includes(reading.label)){
+      rank=reading.label;stars=confirmed;
+    }
+    previous=reading.text;
+    if(publish && event){
+      parent.postMessage({kind:event,rank,stars},location.origin);
+      pendingRank=rank;pendingUntil=stars==null?seconds+20:-1;
+    }else if(publish && seconds<=pendingUntil && confirmed!=null &&
+      resultRanks.includes(reading.label)){
+      // A promotion or demotion changes the tier within the same result screen.
+      parent.postMessage({kind:'stars',rank:reading.label,stars:confirmed},location.origin);
+      // A demotion can briefly show five stars first, so star rows may correct themselves.
+      if(!reading.row) pendingUntil=-1;
+    }
+    onReading?.({event,rank,number,seconds});
+    if(event==='Victory') wins++;
+    if(event==='Defeat') losses++;
+    if(['Victory','Defeat'].includes(reading.label)) last=reading.text;
+    else if(reading.label==='Lobby'){tier=reading.text;last='';}
+    else if(reading.label && reading.label!=='Rank belum pasti') tier=reading.text;
+    const text=window!==parent && !tier && !last?'Menunggu layar hasil match atau lobi…':`${tally(wins,losses)}${tier||'Rank belum terbaca'} · Hasil: ${last||'—'}`;
+    if($('status').textContent!==text) $('status').textContent=text;
+    return reading.label;
+  };
+}
+function stop(message,asked=false){
+  nudge('off');beatAt=-Infinity;
+  tell(linked && !asked?'lost':'idle');linked=false;
+  clearInterval(timer);
+  clearTimeout(watchdog);
+  socket?.close(); socket=null;
+  $('secret').value='';
+  $('sources').hidden=$('frame').hidden=true;
+  $('frame').removeAttribute('src');
+  $('source').replaceChildren(); $('run').disabled=true; $('run').onclick=null;
+  $('connect').disabled=$('secret').disabled=$('source').disabled=false;
+  const track=shared; shared=mark=null; track?.stop();
+  video.pause(); video.removeAttribute('src'); video.hidden=true;
+  if(localURL) URL.revokeObjectURL(localURL);
+  localURL=null;
+  $('stop').disabled=true; $('file').disabled=false; $('share').disabled=!sharable;
+  $('status').textContent=message;
+}
+async function start(file){
+  $('connect').disabled=$('file').disabled=$('share').disabled=true;
+  $('status').textContent='Menunggu sumber…';
+  try{
+    localURL=URL.createObjectURL(file);video.src=localURL;
+    video.hidden=false; $('stop').disabled=false;
+    await video.play();
+    const read=watch();
+    timer=setInterval(()=>{
+      if(video.readyState<2) return;
+      read(video,video.currentTime);
+    },250);
+  }catch{stop('Video tidak bisa diputar. Coba MP4 atau WebM.');}
+}
+const full=[0,0,1,1],isBox=box=>Array.isArray(box) && box.length===4 && box.every(v=>v>=0 && v<=1) && box[2]>0 && box[3]>0;
+/** Where the game is, per window size, so the same layout only needs one look the next time. */
+function areas(){
+  try{return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('autorank:areas'))??{}).filter(([,box])=>isBox(box)));}catch{return {};}
+}
+/** Without OBS: Chrome shares one window, and the streamer marks the part that shows the game. */
+async function share(){
+  $('connect').disabled=$('file').disabled=$('share').disabled=true;
+  $('status').textContent='Pilih jendela yang menampilkan game.';
+  let track;
+  try{
+    const stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window',width:{max:3840},height:{max:2160},frameRate:{max:3},cursor:'never'},audio:false,selfBrowserSurface:'exclude',surfaceSwitching:'exclude'});
+    [track]=stream.getVideoTracks();
+  }catch{return stop('Jendela belum dipilih.',true);}
+  shared=track; linked=true; $('stop').disabled=false;
+  const embedded=window!==parent && location.protocol!=='file:',read=watch(embedded,null,'jendela');
+  const whole=$('whole'),game=$('game'),screen=whole.getContext('2d',{willReadFrequently:true}),view=game.getContext('2d');
+  let size='',area=null,seenAt=0;
+  function scan(){
+    if(!area) return;
+    const [x,y,w,h]=area,cw=Math.max(1,Math.round(w*whole.width)),ch=Math.max(1,Math.round(h*whole.height));
+    if(game.width!==cw||game.height!==ch){game.width=cw;game.height=ch;}
+    view.drawImage(whole,Math.round(x*whole.width),Math.round(y*whole.height),cw,ch,0,0,cw,ch);
+    const label=read(game,performance.now()/1000);
+    if(embedded) parent.postMessage({kind:'frame',label:label??null},location.origin);
+  }
+  function settle(box){ area=box; tell('running'); $('status').textContent='Menunggu layar hasil match atau lobi…'; scan(); }
+  mark=box=>{
+    try{localStorage.setItem('autorank:areas',JSON.stringify(Object.fromEntries([...Object.entries(areas()).filter(([key])=>key!==size).slice(-9),[size,box]])));}catch{ /* asked again next time */ }
+    settle(box);
+  };
+  track.onended=()=>{ if(shared===track) stop('Berbagi jendela berhenti. Bagikan lagi supaya match terbaca.'); };
+  // A still picture sends no frames, so look again now and then to notice that it stands still.
+  timer=setInterval(()=>{ if(performance.now()-seenAt>900) scan(); },1000);
+  const reader=new MediaStreamTrackProcessor({track,maxBufferSize:1}).readable.getReader();
+  try{
+    for(;;){
+      const {value:frame,done}=await reader.read();
+      if(done || shared!==track){frame?.close();break;}
+      const w=frame.displayWidth,h=frame.displayHeight,key=`${w}x${h}`;
+      if(whole.width!==w||whole.height!==h){whole.width=w;whole.height=h;}
+      screen.drawImage(frame,0,0,w,h); frame.close(); seenAt=performance.now();
+      if(key!==size){
+        // The first picture always asks. After that only a size without a known area does.
+        const first=!size,before=area,known=areas()[size=key];
+        area=null;
+        if(!embedded) settle(full);
+        else if(!first && before?.every((v,i)=>v===full[i])) settle(full);
+        else if(!first && known) settle(known);
+        else {$('status').textContent=first?'Tandai area game.':'Ukuran jendela berubah. Tandai ulang area game.'; tell('aim',known);}
+      }else scan();
+    }
+  }catch{ if(shared===track) stop('Gagal membaca jendela. Bagikan lagi.'); }
+}
+// OBS WebSocket v5: https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md
+async function digest(text){
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+$('source').onchange=()=>{ $('run').disabled=!$('source').value; };
+$('connect').onclick=()=>{
+  if(!$('secret').value){$('status').textContent='Masukkan kata sandi WebSocket OBS.';return;}
+  const password=$('secret').value;
+  $('secret').value='';
+  connectOBS(password);
+};
+// Only the active connection and its retry timer hold the password, never browser storage.
+function connectOBS(password,selected,attempt=0){
+  try{socket=new WebSocket('ws://127.0.0.1:4455');}
+  catch{return stop('Koneksi lokal diblokir. Buka AutoRank.html di Chrome.');}
+  const ws=socket;
+  $('connect').disabled=$('secret').disabled=$('share').disabled=$('file').disabled=true;
+  $('stop').disabled=false; $('status').textContent='Menghubungkan ke OBS…'; tell('connecting');
+  let serial=0,lastLabel,requestedAt,read,shown;
+  function disconnected(message){
+    if(socket!==ws) return;
+    stop(message);
+    if(!selected || attempt>=8) return;
+    tell('lost');
+    $('status').textContent='OBS terputus. Mencoba menyambung kembali…';
+    $('connect').disabled=$('secret').disabled=$('share').disabled=$('file').disabled=true;
+    $('stop').disabled=false;
+    timer=setTimeout(()=>connectOBS(password,selected,attempt+1),Math.min(8000,1000*2**attempt));
+  }
+  function arm(){watchdog=setTimeout(()=>disconnected('OBS tidak merespons. Cek port 4455.'),8000);}
+  function request(requestType,requestData={}){
+    if(socket!==ws) return;
+    arm();
+    ws.send(JSON.stringify({op:6,d:{requestId:String(++serial),requestType,requestData}}));
+  }
+  arm();
+  ws.onclose=e=>{
+    if(socket!==ws) return;
+    if(e.code===4009) stop('Kata sandi OBS salah.');
+    else disconnected('OBS terputus. Periksa server WebSocket dan port 4455.');
+  };
+  ws.onmessage=async e=>{
+    if(socket!==ws) return;
+    try{
+      const {op,d}=JSON.parse(e.data);
+      if(op===0){
+        if(!d.authentication) return stop('Aktifkan autentikasi WebSocket di OBS.');
+        const {salt,challenge}=d.authentication;
+        const authentication=await digest(await digest(password+salt)+challenge);
+        if(socket!==ws) return;
+        ws.send(JSON.stringify({op:1,d:{rpcVersion:1,eventSubscriptions:0,authentication}}));
+      }else if(op===2){
+        clearTimeout(watchdog); linked=true; request('GetInputList');
+      }else if(op===7 && d.requestId===String(serial)){
+        clearTimeout(watchdog);
+        if(!d.requestStatus.result){
+          // 600: the source was removed. Otherwise the game window is closed for now, so wait for it.
+          if(d.requestType!=='GetSourceScreenshot' || d.requestStatus.code===600) return stop('Sumber OBS tidak tersedia. Sambungkan ulang.');
+          if(shown!==false){shown=false;$('frame').hidden=true;$('status').textContent='Belum ada gambar game. Deteksi lanjut sendiri begitu muncul.';tell('missing');}
+          timer=setTimeout(capture,1000);
+          return;
+        }
+        if(d.requestType==='GetInputList'){
+          const sources=d.responseData.inputs.filter(i=>!/audio|wasapi|pulse|alsa|coreaudio|jack_output/i.test(i.inputKind));
+          if(!sources.length) return stop('OBS terhubung. Tambahkan Window Capture atau Video Capture Device, lalu hubungkan ulang.');
+          $('source').add(new Option('Pilih sumber…',''));
+          for(const i of sources) $('source').add(new Option(i.inputName,i.inputName));
+          $('sources').hidden=false; $('status').textContent='OBS terhubung. Pilih sumber gameplay.'; tell('choose');
+          $('run').onclick=()=>{
+            selected=sources.find(i=>i.inputName===$('source').value);
+            if(!selected) return;
+            read=watch(window!==parent && location.protocol!=='file:',null,selected.inputName);
+            $('run').disabled=$('source').disabled=true;
+            $('status').textContent='Menunggu gambar OBS…'; capture();
+          };
+          if(selected){
+            const same=sources.find(i=>i.inputName===selected.inputName && i.inputKind===selected.inputKind && i.inputUuid===selected.inputUuid);
+            if(!same) return stop('Sumber OBS berubah. Sambungkan ulang dan pilih sumber game.');
+            $('source').value=same.inputName;
+            $('run').onclick();
+          }
+        }else if(d.requestType==='GetSourceScreenshot'){
+          const frame=$('frame'), url=d.responseData.imageData;
+          if(!url.startsWith('data:image/png;base64,')) throw Error();
+          frame.src=url; await frame.decode();
+          if(socket!==ws) return;
+          attempt=0;
+          if(!shown){shown=true;tell('running');}
+          frame.hidden=false; lastLabel=read(frame,performance.now()/1000);
+          if(window!==parent && location.protocol!=='file:') parent.postMessage({kind:'frame',label:lastLabel??null},location.origin);
+          timer=setTimeout(capture,captureDelay(performance.now()-requestedAt));
+        }
+      }
+    }catch{if(socket===ws) stop('Gagal membaca gambar atau respons OBS.');}
+  };
+  function capture(){
+    requestedAt=performance.now();
+    if(requestedAt-beatAt>=10000) nudge('on');
+    request('GetSourceScreenshot',screenshot($('source').value,lastLabel));
+  }
+}
+video.onended=()=>stop($('status').textContent+' · Selesai');
+video.onerror=()=>stop('Video tidak bisa dibaca. Coba MP4 atau WebM.');
+$('share').onclick=()=>share(); $('stop').onclick=()=>stop('Deteksi berhenti.',true);
+$('file').onclick=()=>$('pick').click();
+$('pick').onchange=e=>{const file=e.target.files[0]; if(file) start(file); e.target.value='';};
+if(window!==parent){
+  document.querySelectorAll(`body>strong,h1,body>p,#file,${sharing?'fieldset':'#share'}`).forEach(e=>e.hidden=true);
+  document.body.className='embedded';
+  window.addEventListener('message',({source,origin,data})=>{
+    if(source!==parent || origin!==location.origin) return;
+    if(data?.kind==='area' && isBox(data.box)) return mark?.(data.box);
+    if(data?.kind!=='overlay') return;
+    overlay=String(data.id);
+    if(data.changed) nudge('changed');
+  });
+  window.addEventListener('pagehide',()=>nudge('off'));
+  // Use the dashboard's own font file.
+  for(const sheet of parent.document.styleSheets) for(const rule of sheet.cssRules){
+    if(rule.constructor.name!=='CSSFontFaceRule') continue;
+    const face=document.createElement('style');
+    face.textContent=rule.cssText.replace(/url\("?([^")]+)"?\)/g,(_,url)=>`url("${new URL(url,sheet.href||parent.location.href)}")`);
+    document.head.append(face);
+  }
+  new ResizeObserver(()=>{ if(document.body.offsetHeight) parent.postMessage({kind:'size',height:document.body.offsetHeight},location.origin); }).observe(document.body);
+}
+init().catch(e=>$('status').textContent=e.message);
+</script></body></html>

@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.autorank*/
+*.tsbuildinfo
+.env*
+!.env.example
+laporan/
+# Dibuat ulang oleh npm run build
+spikes/001-ranked/AutoRank.html
+.vercel

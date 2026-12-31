@@ -1,0 +1,184 @@
+/* The landing page. One idea runs through it: the stairs of the logo, up for a win and down for a loss. */
+.landing h1,.landing h2,.landing h3{font-family:var(--head);font-stretch:112%}
+.landing h2{max-width:20ch;font-size:52px;font-weight:650;line-height:56px;letter-spacing:-.025em}.landing>section{padding-top:176px}.landing [id]{scroll-margin-top:-88px}
+.more{margin-top:16px;font-size:16px;line-height:24px}
+
+/* Hero. The page is a black frame around a sky, and the menu hangs from it as a tab.
+ * The words stand on the upper sky, which never gets lighter than white text allows. The lower one is as high as the landscape needs. */
+.landing .hero{--wide:max(100vw,clamp(1900px,178vw,2560px));position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;margin:calc(var(--frame) - var(--bar)) var(--frame) 0;border-radius:28px 28px 0 0;overflow:clip;isolation:isolate;color:#fff}
+.hero::before,.hero::after{content:'';z-index:-1;justify-self:stretch}
+.hero::before{grid-area:1/1;background:linear-gradient(#1737AE,#1F50D6 46%,#2A69ED);box-shadow:0 2px #2A69ED}
+.hero::after{grid-area:2/1;height:calc(var(--wide)*.15);background:linear-gradient(#2A69ED,#3A7BF4 18%,#6BA5FC 48%,#97C2FF 80%)}
+.hero :focus-visible,.hero label:has(:focus-visible){outline-color:#fff}
+.pitch{grid-area:1/1;display:grid;justify-items:center;width:100%;padding:calc(var(--bar) - var(--frame) + clamp(24px,4.6svh,80px)) 24px 32px;text-align:center}
+.tag{display:flex;align-items:center;gap:8px;color:#fff;font-weight:500;font-size:15px;line-height:20px}.tag svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.pitch h1{--size:min(76px,8.4svh,(100vw - 104px)/13.6);margin-top:16px;font-size:var(--size);font-weight:650;line-height:1.02;letter-spacing:-.035em;text-wrap:nowrap}
+.opener{display:block;width:fit-content;margin-inline:auto}.pitch h1 em{display:block;margin-top:-.02em;font:italic 400 calc(var(--size)*1.14)/1 var(--voice),serif;letter-spacing:-.02em}
+/* The tier in the headline. Its letters go up with the emblem, and down when a lower tier is picked. */
+.roll{position:relative;display:inline-block;vertical-align:top;clip-path:inset(-.04em -100vw -.12em)}.roll .name{display:block;white-space:pre}.roll .name:not([data-at=now]){position:absolute;top:0;left:0}.roll i{display:inline-block;font-style:normal}.roll i::before{content:attr(data-c)}
+.roll [data-at=past] i{transform:translateY(-112%)}.roll [data-at=next] i{transform:translateY(112%)}
+.lede{max-width:680px;margin-top:20px;color:rgb(255 255 255/.94);font-size:18px;line-height:28px;text-wrap:balance}.pitch .button{margin-top:24px;box-shadow:0 10px 28px rgb(10 20 60/.28)}
+.notes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin-top:16px;font-size:14px;line-height:20px}
+
+/* Rice terraces, the stairs of the logo as they are found in the fields. They end in the black of the page. Drawn by scripts/hero-art.mjs. */
+.scenery{grid-area:2/1;justify-self:stretch;position:relative}.scenery img{position:absolute;top:-56px;left:50%;width:var(--wide);max-width:none;height:auto;translate:-50%}
+.scenery i{position:absolute;background:url(./film/art/cloud-a.webp) 0 0/100% 100%}.scenery i:nth-child(1){top:-86px;left:calc(50% - 760px);width:460px;height:180px}.scenery i:nth-child(2){top:-150px;right:calc(50% - 790px);width:400px;height:150px;background-image:url(./film/art/cloud-b.webp)}.scenery i:nth-child(3){top:20px;right:calc(50% - 860px);width:400px;height:150px;background-image:url(./film/art/cloud-b.webp);opacity:.6;scale:-1 1}
+
+/* Our dashboard, black like the menu above it, in a thin edge of glass. It is drawn with the parts the real one has (dash.tsx).
+ * Its own names start with d-, because the styles of the real dashboard may still be there when someone comes back from it. */
+.onair{grid-area:2/1;position:relative;width:min(1044px,100% - 40px);margin-bottom:56px;padding:10px 10px 52px;border-radius:26px;background:linear-gradient(rgb(255 255 255/.34),rgb(150 185 255/.12));box-shadow:inset 0 0 0 1px rgb(214 230 255/.38)}
+.onair>p{position:absolute;bottom:16px;left:20px;color:var(--dim);font-weight:500;font-size:13px}.landing .onair .hold{right:10px;bottom:8px;background:none}
+/* The overlay in it borrows the font of the page, which saves a download. */
+.dash{--face:'Geist Variable';border-radius:16px;background:var(--bg);color:var(--dim);font:500 12px/18px var(--ui);overflow:clip;pointer-events:none;user-select:none;-webkit-user-select:none}
+:where(.dash) :is(b,i){font-style:normal;font-weight:500;color:var(--text)}
+.d-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px;padding:0 24px;font-size:13px}.d-bar .brand{gap:8px;color:var(--text);font-size:14px}.d-bar .brand svg{width:22px;height:22px}
+.d-tabs{display:grid;grid-template-columns:repeat(3,96px);padding:3px;border-radius:10px;background:rgb(255 255 255/.05);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07);line-height:28px;text-align:center}.d-tabs b{border-radius:7px;background:rgb(96 165 250/.16);box-shadow:inset 0 0 0 1px rgb(147 197 253/.32)}
+.d-side{display:flex;align-items:center;justify-content:flex-end;gap:8px}.d-side i{width:28px;margin-left:8px;border-radius:14px;background:rgb(255 255 255/.07);box-shadow:inset 0 0 0 1px rgb(255 255 255/.1);line-height:28px;text-align:center}
+.d-lead{padding:6px 24px 16px;font-weight:400;font-size:13px}.d-lead b{display:block;font:650 24px/32px var(--head);font-stretch:112%;letter-spacing:-.02em}
+.d-view{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:36px;padding:0 24px 20px}
+.d-screen{position:relative;height:216px;border-radius:14px;background:radial-gradient(120% 140% at 85% 0,#14213F,#0E1017 55%,#0C0D10)}.d-screen .glyphs{position:absolute;right:6%;top:8%;width:auto;height:84%}.d-screen .stage{position:absolute;top:50%;left:4%;width:min(50%,340px);translate:0 -50%}
+/* A result was read. */
+.d-screen>i{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px rgb(255 255 255/.5);opacity:0;animation:noticed 1200ms ease}.d-screen>[data-won]{box-shadow:inset 0 0 0 2px var(--accent)}@keyframes noticed{18%{opacity:1}}
+.d-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}.d-counts>span{padding:4px 24px 12px;border-left:1px solid var(--line)}.d-counts>:first-child{padding-left:0;border:0;color:var(--good)}.d-counts>:nth-child(2){color:var(--bad)}.d-counts>:last-child{padding-right:0}
+.d-counts>span>span{display:flex;align-items:center;justify-content:space-between;margin-top:4px;color:var(--text)}.d-counts svg{width:32px;height:32px;padding:9px;border-radius:16px;background:rgb(255 255 255/.07);box-shadow:inset 0 0 0 1px rgb(255 255 255/.1);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+.d-counts b{display:block;font:600 36px/40px var(--head);font-stretch:108%;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.d-rank{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:12px 0;border-top:1px solid var(--line)}.d-rank>span{display:flex;align-items:center;gap:10px}
+.d-rank b{--w:20px;display:flex;flex:1;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:9px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;white-space:nowrap}.d-rank b::after{content:'';width:6px;height:6px;margin:-4px 3px 0 auto;border:solid var(--dim);border-width:0 1.5px 1.5px 0;rotate:45deg}
+.d-rank [data-stars]{flex:none;margin-left:-2px}.d-rank [data-stars]::after{content:none}.d-rank svg{width:14px;height:14px;fill:var(--gold)}
+.d-tail{padding-top:11px;border-top:1px solid var(--line);font-weight:400}
+.d-aside{display:grid;gap:14px;align-content:start}.d-aside>div+div{padding-top:14px;border-top:1px solid var(--line)}
+.d-head{display:flex;align-items:baseline;gap:8px}.d-head b{font:600 15px/24px var(--ui)}.d-head,.d-sum>span{color:var(--mute);font-weight:400}
+.d-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-weight:400}.d-head+.d-row{margin-top:8px}.d-row b{display:block;font-size:13px}.d-row .mark{width:18px;height:18px}
+.d-flip{width:36px;height:20px;padding:3px;border-radius:10px;background:var(--blue)}.d-flip::before{content:'';display:block;width:14px;height:14px;margin-left:16px;border-radius:7px;background:#fff}
+.d-sum{display:flex;align-items:flex-end;gap:20px;margin-top:8px;white-space:nowrap}.d-sum b{display:block;font-variant-numeric:tabular-nums}.d-sum>:first-child{margin-right:auto}.d-sum>:first-child b{font:650 44px/44px var(--head);font-stretch:108%;letter-spacing:-.045em}.d-sum small{margin-left:2px;font-size:20px;font-weight:500;color:var(--dim)}
+.d-stairs{--rise:16px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));align-items:end;height:58px;margin-top:14px;background:linear-gradient(90deg,var(--accent) 10%,transparent 0) 0 100%/100% 2px no-repeat}
+.d-stairs i{position:relative;height:calc(var(--y)*var(--rise) + 2px);border-top:2px solid var(--accent);background:rgb(96 165 250/.1)}.d-stairs :first-child{grid-column:2}
+.d-stairs i::before{content:'';position:absolute;top:calc(-2px - var(--rise));left:-1px;width:2px;height:calc(var(--rise) + 2px);background:var(--accent)}.d-stairs [data-won]::before{top:-2px}
+.d-stairs i::after{content:'';position:absolute;top:-5px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:4px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--accent)}.d-stairs [data-won]::after{background:var(--accent)}
+
+/* How it works: one match from the game to the stream, in three pictures of one size. Each lines up with the words under it. */
+.flow{--side:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:56px;border-radius:24px;background:url(./film/art/room.webp) 0 0/100% 100%;box-shadow:inset 0 0 0 1px rgb(255 255 255/.06)}
+.flow li{--late:0ms;--back:-4px 0;--top:48px;padding:var(--top) var(--side) 40px}.flow li:last-child{--late:320ms}.flow li+li{box-shadow:inset 1px 0 var(--line)}
+:is(.flow,.a-words) h3{font-size:22px;font-weight:600;line-height:28px;letter-spacing:-.01em}:is(.flow,.a-words) p{margin-top:8px;font-size:16px;line-height:24px}.flow h3{margin-top:36px}
+.f-view{position:relative;container-type:inline-size}.f-view>*{position:relative;aspect-ratio:2.08}
+/* The way on, set on the line between two pictures. */
+.flow li+li .f-view::before,.flow li+li .f-view::after{content:'';position:absolute;top:50%;left:calc(var(--side)*-1)}
+.flow li+li .f-view::before{width:29px;height:29px;margin:-14.5px 0 0 -14px;border-radius:50%;background:#17191E;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
+.flow li+li .f-view::after{width:7px;height:7px;margin:-3.5px 0 0 -5px;border:solid var(--accent);border-width:1.75px 1.75px 0 0;rotate:45deg}
+.f-phone{border-radius:8.4cqw;background:#050507;box-shadow:0 0 0 1px rgb(255 255 255/.18)}
+.f-game{position:absolute;inset:2.2cqw;display:grid;place-content:center;justify-items:center;gap:3cqw;border-radius:6.2cqw;background:linear-gradient(#1737AE,#2F6BEE);color:#fff}.f-phone>i{position:absolute;inset:2.2cqw;border-radius:6.2cqw;box-shadow:inset 0 0 0 2px var(--accent);opacity:0}.f-game::before{content:'';position:absolute;top:50%;left:3cqw;width:2.4cqw;height:2.4cqw;margin-top:-1.2cqw;border-radius:50%;background:#050507}
+.f-game b{font:750 11.5cqw/1 var(--head);font-stretch:125%;letter-spacing:-.01em}.f-game span{display:flex;align-items:center;gap:1.8cqw;font-weight:600;font-size:4.6cqw;line-height:1}.f-game .emblem{--w:9cqw}
+:is(.f-game,.f-facts b) svg{width:1em;height:1em;fill:var(--gold)}.f-game svg{margin-left:1.6cqw}
+.f-facts{display:grid;padding:0 min(18px,6cqw);border-radius:16px;background:var(--card);box-shadow:0 0 0 1px var(--line);font-size:14px}
+.f-facts>span{display:grid;grid-template-columns:18px auto 1fr;align-items:center;gap:min(12px,4cqw)}.f-facts>span+span{border-top:1px solid var(--line)}.f-facts .mark{width:18px;height:18px}
+.f-facts b{--w:22px;display:flex;align-items:center;justify-self:end;gap:8px;color:var(--text);font-weight:600;font-size:min(15px,5.6cqw);font-variant-numeric:tabular-nums;white-space:nowrap}.f-facts [data-won]{color:var(--good)}
+.f-stream{--face:'Geist Variable';border-radius:16px;background:linear-gradient(#1737AE,#2F6BEE);box-shadow:0 0 0 1px rgb(255 255 255/.18)}:is(.f-stream,.a-live)>b{position:absolute;padding:3px 7px;border-radius:6px;background:#D92D3A;color:#fff;font:600 11px/14px var(--ui);letter-spacing:.04em}.f-stream>b{top:4.4cqw;left:4.4cqw}
+.f-stream .board{--unit:4.05cqw;position:absolute;left:4.4cqw;bottom:4.4cqw}
+/* The bar of a moving overlay is cut off straight. A round cut has to be prepared by the graphics card first, which held up a phone for three frames. */
+.landing .track{overflow:visible;clip-path:inset(0)}
+
+/* One picture the visitor can stop, next to the questions. */
+.film{position:relative;overflow:hidden;border-radius:24px;background:url(./film/art/room.webp) 0 0/100% 100%;box-shadow:inset 0 0 0 1px rgb(255 255 255/.06)}
+.landing .hold{position:absolute;bottom:12px;right:12px;width:36px;height:36px;padding:0;border-radius:18px;background:rgb(255 255 255/.08);color:var(--text)}.hold svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* Setting up, as three stairs of glass, each lit more than the one before. On a stair stands what its step is about: the overlay that is put down, the switch that goes on, the overlay that is live.
+ * `--low` is how many times a stair still has to rise. Its light is one picture, of which only the front is stretched. */
+.ascent{--rise:84px;--tread:18px;--room:138px;display:grid}.a-head,.a-stairs{grid-area:1/1}.a-head{z-index:1;place-self:start}.a-head .which{max-width:330px}.a-head legend{margin-left:-4px}.ascent+.more{margin-top:12px}
+.a-stairs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:var(--room)}
+.a-stairs li{--lit:1;position:relative;margin-top:calc(var(--up,0)*var(--rise));padding:calc(var(--tread) + 32px) 28px 56px;translate:0 calc(var(--low,0)*var(--rise))}.a-stairs li:nth-child(1){--up:2;--lit:.58}.a-stairs li:nth-child(2){--up:1;--lit:.8}
+.a-stair{position:absolute;inset:0;container-type:inline-size}.a-stair::before,.a-stair::after{content:'';position:absolute;inset:0;opacity:var(--lit)}
+.a-stair::before{border-image:url(./film/art/stair.webp) 9 0 0 1 fill/var(--tread) 0 0 2px}
+/* The bright edge is a picture of one colour. As a plain colour, stretching it had to be prepared by the graphics card first, which held up the page for 70 ms. */
+.a-stair::after{inset:calc(var(--tread) - 1px) 0 auto;height:2px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath fill='%23BFDBFE' d='M0 0h2v2H0'/%3E%3C/svg%3E") 0 0/100% 100%;transform-origin:0 50%}
+.a-words{position:relative}.a-words small{display:block;margin-bottom:8px;color:#BFDBFE;font:500 14px/20px var(--ui)}.a-words p{color:rgb(255 255 255/.72)}
+.a-both{display:grid;justify-items:start}.a-both>*{grid-area:1/1}.a-both>:not([data-on]){visibility:hidden;opacity:0;transform:translateY(4px)}
+.a-stair>*{position:absolute;z-index:1;bottom:calc(100% - var(--tread)*.6);left:28px}
+.a-lift{position:relative;display:flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 12px;border-radius:10px;background:var(--blue);color:#fff;font:500 15px/20px var(--ui);white-space:nowrap}
+.a-lift svg{width:16px;height:16px;fill:rgb(255 255 255/.7)}.a-lift path{fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round}.a-lift .a-hand{position:absolute;right:-8px;bottom:-12px;width:24px;height:28px}.a-hand path{fill:#fff;stroke:#0A0A0B;stroke-linejoin:round}
+.a-switch{display:grid;grid-template-columns:auto 1fr 40px;align-items:center;gap:12px;height:60px;padding:0 14px;border-radius:14px;background:#15171D;box-shadow:inset 0 0 0 1px rgb(191 219 254/.22);color:var(--dim);font:400 13px/18px var(--ui);white-space:nowrap}.a-switch b{display:block;color:var(--text);font-weight:500;font-size:14px;line-height:20px}
+.a-switch>i{height:24px;margin-left:4px;margin-right:-4px;padding:3px;border-radius:12px;background:var(--blue)}.a-switch>i::before{content:'';display:block;width:18px;height:18px;border-radius:9px;background:#fff;transform:translateX(16px)}
+.a-live{--face:'Geist Variable'}.a-live .board{--unit:calc((100cqw - 56px)/22.5)}.a-live>b{bottom:calc(100% + 8px);left:0}.a-live>i{position:absolute;inset:0;border-radius:12px;box-shadow:inset 0 0 0 2px var(--accent);opacity:0;animation:noticed 1200ms ease}
+/* What still has to be done. */
+.a-stairs li:not([data-done]){--lit:.26}li:not([data-done]) .a-stair::after{transform:scaleX(0)}li:not([data-done]) .a-lift{opacity:0;transform:translate(-28px,-32px)}li:not([data-done]) .a-switch>i{background:rgb(255 255 255/.16)}li:not([data-done]) .a-switch>i::before{transform:none}li:not([data-done]) .a-live>b{opacity:0;transform:translateY(6px)}
+/* A narrow stair shows less, at the size it can still be read. */
+@container(max-width:340px){.a-live .board{--unit:min(14px,(100cqw - 44px)/16.3);grid-template-columns:auto 1fr;width:auto}.a-live :is(.tally,.aim){display:none}}
+@container(max-width:290px){.a-switch{grid-template-columns:1fr 40px}.a-switch .mark{display:none}}
+@container(max-width:220px){.a-stair>*{left:50%;translate:-50%}.a-both{justify-items:center}.a-lift{width:48px;height:48px;padding:0;justify-content:center;border-radius:12px}.a-lift>span{display:none}.a-lift>:first-child{width:20px;height:20px}
+.a-switch{display:block;height:auto;padding:0;background:none;box-shadow:none}.a-switch>:not(i){display:none}.a-switch>i{display:block;width:56px;height:32px;margin:0;border-radius:16px}.a-switch>i::before{width:26px;height:26px;border-radius:13px;transform:translateX(24px)}
+.a-live .board{--unit:14.5px;display:block;padding:0;background:none;box-shadow:none}.a-live>i,.a-live .who{display:none}.a-live>b{bottom:calc(100% + 6px);left:50%;translate:-50%}}
+
+/* Questions. A plate slides to the chosen one. */
+.plate{position:absolute;border-radius:16px;background:rgb(96 165 250/.16);box-shadow:inset 0 0 0 1px rgb(147 197 253/.32)}
+.talk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);grid-template-rows:auto 1fr;gap:0 56px;align-items:start;margin-top:48px}
+.talk fieldset{position:relative;margin:0 0 0 -24px;padding:0;border:0;min-width:0}.talk .plate{inset:0 0 auto;height:76px;transform:translateY(calc(var(--now)*100%))}
+.talk label{position:relative;display:flex;align-items:center;height:76px;padding:0 24px;border-radius:16px;font:500 19px/24px var(--ui);letter-spacing:-.01em;color:var(--mute);cursor:pointer;outline-offset:-2px!important;transition:color var(--fast) ease}.talk label:has(:checked){color:var(--text)}
+@media(hover:hover) and (pointer:fine){.talk label:hover{color:var(--text)}}
+.talk .film{height:384px}.talk p{min-height:56px;margin-top:20px;font-size:17px;line-height:28px}.talk [hidden]{display:none}
+/* Next to the film the address sits level with the answer. On a phone it comes last. */
+.talk .reach{min-height:0;margin-top:0;overflow-wrap:anywhere}@media(min-width:901px){.talk>div{grid-row:1/3;grid-column:2}.talk .reach{margin-top:100px}}
+
+/* The foot of the page. */
+.landing .end{display:block;margin:176px 0 0;padding:0 0 32px;border:0;background:linear-gradient(180deg,transparent,#0B142B 70%,#0A1024);overflow:clip}.end>*{margin-inline:var(--pad)}
+.close{display:grid;justify-items:center;gap:36px;text-align:center}.landing .close h2{max-width:none;font-size:60px;line-height:64px}.close span{display:block}
+.sign{margin:96px 32px 48px}.sign canvas{display:block;width:100%}
+.foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px}
+
+/* Over the hero the menu is part of the black frame: the frame stays at the top, and the tab has hollow corners where it leaves it.
+ * The dashboard and the rest of the page are as black as the tab. As soon as the dashboard reaches it, it becomes a floating bar. */
+.landing:has(.hero)::before{content:'';position:fixed;z-index:4;inset:0 0 auto;height:var(--frame);background:var(--bg)}
+.landing:has(.hero) header{background:var(--bg)}.landing:has(.hero) header::before{content:'';inset:var(--frame) -20px auto;height:20px;background:radial-gradient(circle at 0 100%,transparent 19.5px,var(--bg) 20px) 0 0/20px 20px no-repeat,radial-gradient(circle at 100% 100%,transparent 19.5px,var(--bg) 20px) 100% 0/20px 20px no-repeat}
+@supports(animation-timeline:view()){.landing:has(.hero){timeline-scope:--hero,--pane}.hero{view-timeline:--hero}.d-bar{view-timeline:--pane}
+  .landing:has(.hero) header::after{animation:lift linear both;animation-timeline:--pane;animation-range:contain calc(100% - 132px) contain calc(100% - 72px)}.landing:has(.hero) header::before{animation:lift linear reverse both;animation-timeline:--hero;animation-range:exit 62% exit 78%}}
+@keyframes lift{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .plate{transition:transform 460ms var(--ease-out)}
+  /* The frame lets down its tab, the headline leads, the words under it follow over shorter ways, and the stream rises as one. */
+  .landing:has(.hero) header{animation:drop 700ms var(--ease-out) backwards}
+  .opener,.pitch h1 em{animation:arrive 900ms var(--ease-out) 60ms backwards}.pitch h1 em{animation-delay:150ms}.pitch>:not(h1){animation:follow 700ms var(--ease-out) 300ms backwards}.pitch .button{animation-delay:370ms}.pitch .notes{animation-delay:420ms}
+  .onair{animation:rise 1100ms var(--ease-out) 260ms backwards}.scenery i{animation:drift 26s cubic-bezier(.2,.6,.4,1) backwards;--way:-90px}.scenery i:nth-child(2),.scenery i:nth-child(3){--way:70px}
+  .d-stairs [data-new]{animation:unroll 420ms var(--ease-out) 140ms backwards}
+  .roll [data-was] i{transition:transform 280ms var(--ease-out)}.roll [data-at=now] i{transition:transform 560ms var(--ease-out);transition-delay:calc(60ms + var(--k)*18ms)}
+  /* The land lies further away than the glass, so it passes more slowly. */
+  @supports(animation-timeline:scroll()){.scenery picture{animation:sink linear both;animation-timeline:scroll();animation-range:0 100vh}}
+  /* How it works: one match passes by, once, from left to right. The words and the frames never move. */
+  [data-at=wait] .f-game>*{opacity:0;transform:translateY(10px)}[data-at=wait] .f-facts b{opacity:0;transform:translateX(-10px)}[data-at=wait] .f-facts .mark{opacity:0;transform:scale(.8)}[data-at=wait] .f-view::after{opacity:.3;translate:var(--back)}
+  [data-at=play] :is(.f-game>*,.f-facts b,.f-facts .mark){transition:transform 480ms var(--ease-out) calc(var(--late) + var(--then,0ms)),opacity 280ms ease calc(var(--late) + var(--then,0ms))}.f-game span{--then:90ms}.f-facts :nth-child(2){--then:150ms}.f-facts :nth-child(3){--then:270ms}
+  [data-at=play] .f-view::after{transition:translate 320ms var(--ease-out) calc(var(--late) - 140ms),opacity 240ms ease calc(var(--late) - 140ms)}[data-at=play] .f-phone>i{animation:noticed 1200ms ease 460ms}
+  /* Setting up: a step that is done lifts the next stairs, and the overlay on the last one is carried to the top. */
+  [data-run] :is(li,.a-stair){transition:translate 860ms cubic-bezier(.77,0,.175,1)}[data-run] :is(li:nth-child(3),li:nth-child(3) .a-stair){transition-delay:50ms}
+  [data-run] li:first-child{--when:240ms}[data-run] .a-stair::before{transition:opacity 600ms ease var(--when,0ms)}[data-run] .a-stair::after{transition:transform 700ms var(--ease-out) var(--when,0ms),opacity 200ms ease var(--when,0ms)}
+  [data-run] .a-lift{transition:transform 640ms var(--ease-out),opacity 200ms ease}[data-run] .a-switch>i{transition:background-color 200ms ease}[data-run] .a-switch>i::before{transition:transform 260ms var(--ease-out)}[data-run] .a-live>b{transition:transform 260ms var(--ease-out),opacity 200ms ease}
+  .a-both>*{transition:opacity 140ms ease,transform 140ms ease,visibility 0s 140ms}.a-both>[data-on]{transition:opacity 220ms ease 80ms,transform 260ms var(--ease-out) 80ms}
+}
+@keyframes drop{from{transform:translateY(-110%)}}@keyframes arrive{from{transform:translateY(50%);opacity:0}}@keyframes follow{from{transform:translateY(var(--way,16px));opacity:0}}/* Solid soon, so the land is not seen through the dashboard for long. */
+@keyframes rise{from{transform:translateY(56px);opacity:0}30%{opacity:1}}@keyframes drift{from{transform:translateX(var(--way))}}@keyframes sink{to{transform:translateY(56px)}}@keyframes unroll{from{clip-path:inset(-24px 100% -8px -2px)}to{clip-path:inset(-24px -2px -8px)}}
+
+@media(min-width:761px) and (max-height:740px){.pitch{padding:calc(var(--bar) - var(--frame) + 22px) 24px 28px}.pitch h1{margin-top:12px}.lede{margin-top:18px;font-size:17px;line-height:26px}.pitch .button{margin-top:20px}.notes{margin-top:14px}.d-lead{display:none}}
+@media(max-width:940px){.d-view{grid-template-columns:minmax(0,1fr);gap:16px}.d-aside{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;padding-top:16px;border-top:1px solid var(--line)}.d-aside>div+div{padding:0;border:0}}
+/* The three pictures side by side play after each other. Under each other every one waits until it is reached. */
+@media(min-width:1000px){.flow li:nth-child(2){--late:640ms}.flow li:nth-child(3){--late:1480ms}}
+@media(max-width:1180px){.a-head .which{max-width:300px}.a-head label{padding:0;font-size:14px}.flow{--side:24px}.talk{column-gap:32px}.landing .foot nav{gap:0 14px}}
+@media(max-width:999px){.ascent{display:block}.flow{grid-template-columns:minmax(0,1fr)}.flow li{--back:0 -4px;--top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;padding-bottom:36px}.flow li+li{box-shadow:inset 0 1px var(--line)}.f-view{grid-row:1/3}.flow h3{align-self:end;margin-top:0}
+.flow li+li .f-view::before,.flow li+li .f-view::after{top:calc(var(--top)*-1);left:50%;margin:-14px 0 0 -14.5px}.flow li+li .f-view::after{margin:-5px 0 0 -3.5px;rotate:135deg}}
+@media(max-width:900px){.talk{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:32px}
+.foot{grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px}.foot>*{justify-self:center!important}}
+/* A phone gets the stairs as one picture, with the words under it. */
+@media(max-width:760px){.ascent{--rise:36px;--tread:12px;--room:100px}.a-stairs{grid-template-rows:248px;margin-top:20px;padding-top:0}.a-stairs li{display:contents}.a-stair{position:relative;inset:auto;grid-row:1;margin-top:calc(var(--room) + var(--up,0)*var(--rise));translate:0 calc(var(--low,0)*var(--rise))}
+.a-words{grid-column:1/-1;padding:24px 0}li+li>.a-words{border-top:1px solid var(--line)}.a-words p{color:var(--dim)}}
+@media(max-width:640px){.a-head .which{max-width:none}.landing h2{font-size:min(36px,8.2vw);line-height:1.12}.landing>section{padding-top:112px}
+.flow{margin-top:36px;border-radius:20px}.flow li{--top:28px;display:block;padding-bottom:32px}.flow h3{margin-top:24px}.film{border-radius:20px}.close{gap:28px}
+.talk{gap:20px;margin-top:28px}.talk fieldset{margin:0}.talk label{height:60px;padding:0 16px;font-size:17px;line-height:22px}.talk .plate{height:60px}.talk .film{height:280px}.talk p{min-height:96px;font-size:16px;line-height:24px}
+.landing .end{margin-top:112px}.landing .close h2{font-size:min(36px,9.6vw);line-height:1.12}.sign{margin:72px 16px 40px}.landing .foot nav{max-width:300px;gap:0 24px}}
+/* On a phone the land shows between the words and the dashboard. */
+@media(max-width:760px){.landing .hero{margin-top:0;border-radius:0}.landing:has(.hero)::before{content:none}.landing:has(.hero) header::before{inset:100% var(--frame) auto;height:22px;background:radial-gradient(circle at 100% 100%,transparent 21.5px,var(--bg) 22px) 0 0/22px 22px no-repeat,radial-gradient(circle at 0 100%,transparent 21.5px,var(--bg) 22px) 100% 0/22px 22px no-repeat}
+.pitch{padding:32px 16px 20px}.pitch h1{--size:min(12vw,64px);margin-top:16px}.opener{width:auto}.roll{display:block}.pitch h1 em{font-size:calc(var(--size)*.92);margin-top:.06em}
+.lede{margin-top:20px;font-size:16px;line-height:24px}.pitch .button{margin-top:24px}.notes{gap:4px 20px;margin-top:16px;font-size:13px}
+.hero::after{height:300px}.scenery img{top:-78px;width:max(100%,480px)}.scenery i:nth-child(1){top:-40px;left:-150px;width:320px;height:125px}.scenery i:nth-child(2){top:-6px;right:-130px;width:280px;height:105px}.scenery i:nth-child(3){content:none;display:none}
+.onair{margin:104px 0 48px}
+/* The dashboard is so low there that the land is still blue where it ends. */
+.scenery::after{content:'';position:absolute;inset:auto 0 0;height:180px;background:linear-gradient(transparent,var(--bg))}}
+/* What a phone shows of the dashboard is small enough to see at once: the bar, the emblem and the overlay, which has every number. */
+@media(max-width:760px),(max-width:940px) and (max-height:500px){.onair{width:min(380px,100% - 40px);padding:8px 8px 44px;border-radius:24px}.onair>p{bottom:12px;left:18px}.landing .onair .hold{right:6px;bottom:4px}
+.d-bar{grid-template-columns:1fr auto;height:44px;padding:0 14px;font-size:12px}.d-bar .brand{font-size:13px}.d-bar .brand svg{width:20px;height:20px}.d-view{display:block;padding:0 10px 10px}
+.d-tabs,.d-side i,.d-lead,.d-counts,.d-rank,.d-tail,.d-aside{display:none}
+.d-screen{display:grid;justify-items:center;gap:8px;height:auto;padding:14px 0 12px;border-radius:12px}.d-screen .glyphs{position:static;width:116px;height:auto}.d-screen .stage{position:static;width:min(100%,330px);aspect-ratio:10/3;translate:none}.d-screen .stage>.board{--unit:4cqw}}
